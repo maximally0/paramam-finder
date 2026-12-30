@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 508" width="1280" height="508" fill="none">
+<defs>
+  <radialGradient id="light" cx="76%" cy="52%" r="68%"><stop stop-color="#154a9f"/><stop offset="1" stop-color="#081831"/></radialGradient>
+  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#bddaff" opacity=".26"/></pattern>
+  <pattern id="blocks" width="156" height="116" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)"><path d="M0 0V116H156V0ZM55 0V116M0 44H156M110 44V116" stroke="#92b7f9" opacity=".21" stroke-width="2"/></pattern>
+  <linearGradient id="fade"><stop offset=".37" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+  <mask id="right"><rect width="1280" height="508" fill="url(#fade)"/></mask>
+</defs>
+<rect width="1280" height="508" rx="24" fill="url(#light)"/>
+<g mask="url(#right)"><rect width="1280" height="508" fill="url(#grid)"/><rect width="1280" height="508" fill="url(#blocks)"/></g>
+<g font-family="Arial, sans-serif" fill="white">
+<g transform="translate(76 69)"><rect width="42" height="42" rx="12" fill="#236eff"/><path d="M11 14H31M11 22H25M11 30H18" stroke="white" stroke-width="3" stroke-linecap="round"/></g>
+<text x="136" y="98" font-size="22" letter-spacing="3" font-weight="bold">PARAMAM</text>
+<text x="68" y="258" font-size="146" font-weight="bold" letter-spacing="-9">Finder<tspan fill="#639cff">.</tspan></text>
+<text x="78" y="326" font-size="32" letter-spacing="-.7">Business names in. Phone leads out.</text>
+<g font-family="monospace" fill="#b7d4ff" font-size="19"><text x="78" y="421" letter-spacing="1">MACOS   /   WINDOWS   ·   CSV + XLSX</text></g>
+<g stroke="#a7caff" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 11"><path d="M624 340H754Q803 340 803 291V187Q803 137 852 137H1034"/></g>
+<circle cx="624" cy="340" r="17" fill="#266dff" stroke="#fff" stroke-width="5"/>
+<g transform="translate(669 80)"><rect width="239" height="108" rx="17" fill="#f7faff"/><path d="M25 32H211M25 56H211M25 80H211" stroke="#cad9ef" stroke-width="11" stroke-linecap="round"/><path d="M25 32H67M25 56H67M25 80H67" stroke="#2677ff" stroke-width="11" stroke-linecap="round"/></g>
+<circle cx="1058" cy="178" r="102" stroke="#5d9dff" fill="#2974ff" fill-opacity=".22"/>
+<circle cx="1058" cy="178" r="78" fill="#2872ff"/>
+<path d="M1058 227C1049 216 1020 185 1020 159A38 38 0 0 1 1096 159C1096 185 1067 216 1058 227Z" fill="white"/>
+<circle cx="1058" cy="159" r="15" fill="#2872ff"/>
+<g transform="translate(864 294)"><rect width="343" height="134" fill="white" rx="20"/><circle cx="48" cy="48" r="24" fill="#d7f5e9"/><path d="m38 48 7 7 14-15" stroke="#08885b" fill="none" stroke-width="4" stroke-linecap="round"/><text x="87" y="44" fill="#102039" font-size="21" font-weight="bold">Phone candidate</text><text x="87" y="69" fill="#526984" font-size="17">Ready for review</text><path d="M30 102H311" stroke="#dde8fa" stroke-width="8" stroke-linecap="round"/><path d="M30 102H239" stroke="#367bff" stroke-width="8" stroke-linecap="round"/></g>
+</g></svg>

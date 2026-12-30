@@ -1,21 +1,76 @@
-# Finder by Paramam • desktop preview
+![Paramam Finder — business names in, phone leads out](docs/finder.svg)
 
-This development branch does not publish releases. The Windows workflow builds and tests a WebView2 window on a hosted runner. The local Mac preview uses WKWebView. Use a single copy at a time. The test database and real preview database are separate.
+<div align="center">
 
-## Try it
+[![Desktop checks](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml)
+![Preview](https://img.shields.io/badge/desktop_preview-0.4-2268ED)
+![Python](https://img.shields.io/badge/Python-3.12-142746)
+![Formats](https://img.shields.io/badge/import-CSV_%2B_XLSX-167556)
 
-- Type a business name and city or import a CSV / XLSX. Review the detected columns and range before import. Fields can be reassigned. A GSTIN prefix may suggest a state. This is a pattern check, not government registration verification.
-- Lookup order is an existing mobile on the row, a previously accepted number for the same GSTIN and normalized name, the optional local directory, then optional website checks, Yahoo and DuckDuckGo. A name match cannot establish ownership. A partial result may have only a website, address or email. Do not treat a candidate as an accepted lead.
-- Enable web fallback for new rows or search gaps after an offline pass. This sends names and locations to external search providers and visits candidate websites. Domain names can be inferred from distinctive company names. Check source terms and only search data you are allowed to use. External sites can be slow, inaccessible or wrong.
-- Use Browser to open a search in the default browser, complete any verification yourself, then enter the number and source. Browser cookies never need to be shared with the app. Check again can take a company website instead.
-- The queue pauses on a provider block or three consecutive unavailable results. Reopening restores interrupted rows to the paused queue. Resuming starts the pending rows. Retry unavailable rechecks failed rows. An active lookup has a 32-second worker deadline.
-- Export includes all saved rows, including unfinished rows and unverified suggestions. Only supported mapped fields are kept. The database is local, unencrypted and separate from 0.1.x. On macOS it lives under ~/Library/Application Support/ParamamFinder/Preview. On Windows use %LOCALAPPDATA%/ParamamFinder/Preview.
+**[Install on Mac](docs/install.md#macos) · [Install on Windows](docs/install.md#windows) · [Sample CSV](examples/sample.csv) · [How it works](docs/guide.md)**
 
-## Development
+</div>
 
-Python 3.12, pip install -r requirements.txt, then python app.py. Run python -m unittest discover -s tests -v. Build with python build_desktop.py. The packaged --test mode uses temporary data and writes passed.txt in the current directory after the window renders a synthetic company. Test mode does not query live providers.
+# From a messy spreadsheet to a call list
 
-The optional india.sqlite index is excluded from source control and automatically included when present during packaging. Without it, use the website fallback or a spreadsheet containing phone numbers. The Mac preview uses a filtered Overture Maps Foundation Places extract from 2026-12-16.0, restricted to sources tagged only CDLA-Permissive-2.0. See ui/assets/CDLA-Permissive-2.0.txt and https://docs.overturemaps.org/attribution/#places. Only a subset of Indian places with phone or website data is included. The database is not a GST registry.
+Finder is a desktop app for looking up Indian businesses. Paste one name or drop in several spreadsheets. Check which columns Finder recognized, start the queue, then review phone numbers alongside their listings and export an Excel workbook.
 
-Brand artwork belongs to Paramam. Font, icon and directory terms are under ui/assets.
-The source-only preview runs with system fonts. Local brand assets, licensed artwork, and the offline index are not part of this branch.
+The original use case was simple. My father had a long list of businesses and a lot of manual searching ahead of him. The names were there. The phone numbers weren’t.
+
+> **Start with the [source installation guide](docs/install.md).** The current preview lives on `main`. The older Windows v0.1.x downloads predate this interface and queue. No paid API key is required. External search availability varies.
+
+![Finder processing six fictional businesses with the phone inspector open](docs/workspace.png)
+
+*The screenshots use synthetic records. A phone candidate is a suggestion to review, never a guarantee of ownership or reachability.*
+
+## A typical run
+
+| Step | What you do | What Finder does |
+| --- | --- | --- |
+| **01 · Import** | Paste a row or select several files together. | Looks for company names, GSTINs, cities, states, websites and mobiles, even under inconsistent headings. |
+| **02 · Check** | Review a few examples from each file. | Lets you correct the sheet, row range and column assignments before searching. |
+| **03 · Run** | Choose a source and pace. Keep the computer awake. | Skips exact duplicates, works through one shared queue and saves each outcome locally. |
+| **04 · Review** | Check the source, accept or reject a suggestion, or enter a number by hand. | Prioritizes mobiles, keeps other listed phones and flags possible out-of-area branches. |
+| **05 · Export** | Click **Export Excel**, even mid-run. | Includes mapped fields, phone candidates, alternate branches, source links, status and lookup notes. |
+
+<details>
+<summary><strong>See the file mapping screen</strong></summary>
+
+![A multi-file import with field assignments and pacing controls](docs/import.png)
+
+</details>
+
+## Leave the queue running
+
+| Online pace | Starts per hour at most | 1,000 online companies | 2,000 online companies |
+| --- | ---: | ---: | ---: |
+| **60 seconds** · default | 60 | ~16 h 40 min | ~33 h 20 min |
+| **30 seconds** | 120 | ~8 h 20 min | ~16 h 40 min |
+
+These are pacing estimates. Cached or supplied contacts may finish sooner. Long searches, sleep and verification prompts can take longer. The timer separates **company starts**, not individual HTTP requests. A company lookup may check multiple pages. The app remembers the last start across restarts. Reopen and choose **Resume** to continue.
+
+## Choose your source
+
+- **Google Maps** uses [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) and a Chromium place-card reader. Requires [one-time setup](docs/install.md#maps-runtime).
+- **Web fallback** is a separate mode for business websites and public search via DDGS. You can switch modes when rechecking a row.
+- **Local only** uses supplied mobiles, previously accepted contacts and an optional local directory. The large India directory is not included in this repository.
+
+Only use sources that permit your intended use. [Google Maps’ terms](https://www.google.com/help/terms_maps/) prohibit mass downloads and bulk feeds. Pacing does not grant permission or prevent restrictions. For large files, use authorized data. Finder pauses for detected blocks and never solves CAPTCHAs.
+
+## Under the hood
+
+| Component | Responsibility |
+| --- | --- |
+| [Importer](importer.py) · [openpyxl](https://openpyxl.readthedocs.io/) | Column inference, spreadsheet previews and Excel output |
+| [Queue](jobs.py) · SQLite | Durable work, rate limits, pause and restart |
+| [Maps adapter](maps_source.py) · [place cards](maps_card.cjs) | Listing search, browser reading and branch selection |
+| [Lookup logic](finder.py) · [phonenumbers](https://github.com/daviddrysdale/python-phonenumbers) | Website checks, normalized matching and Indian mobile classification |
+| [Desktop shell](app.py) · [pywebview](https://pywebview.flowrl.com/) | Native window and a loopback-only local server |
+
+**[Read the operator guide](docs/guide.md)** · **[Run the tests](docs/install.md#testing)** · **[Report a problem](https://github.com/maximally0/paramam-finder/issues)**
+
+Please use fictional rows in issue reports. Keep customer workbooks, contact exports and database files private.
+
+---
+
+Built by **Paramam** · [Share image](docs/social.png)
