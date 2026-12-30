@@ -20,7 +20,8 @@ class MapsTests(unittest.TestCase):
         result=maps_source.choose(row,[hit,dict(hit,phone='+91 98765 43211')])
         self.assertEqual(result['status'],'Review')
         self.assertIn('43211',result['other_phones'])
-    def test_primary_and_browser(self):
+    @patch('maps_source.browser_ready',return_value=True)
+    def test_primary_and_browser(self,ready):
         with patch('maps_source.search',side_effect=[([], '',0),([hit],'',0)]) as fake,patch('finder.lookup') as offline:
             r=jobs.perform(row,lambda _:None,threading.Event())
             self.assertEqual(r['mobile'],'9876543210')

@@ -7,6 +7,25 @@ ENGINE='maps-engine.exe' if os.name=='nt' else 'maps-engine'
 BIN=ROOT/ENGINE
 if not BIN.exists():BIN=ROOT/'private-maps'/ENGINE
 if not BIN.exists():BIN=ROOT/'private-maps/google_maps_scraper-1.33.0-darwin-arm64'
+CACHE=Path(os.environ['LOCALAPPDATA']) if os.name=='nt' else Path.home()/'Library/Caches'
+NODE=CACHE/'ms-playwright-go/1.64.1'/('node.exe' if os.name=='nt' else 'node')
+FLAGS=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
+
+def browser_ready(progress,cancel):
+    if NODE.exists() and (CACHE/'ms-playwright/chromium_headless_shell-1248').exists():return True
+    progress('Setting up Chromium for the first time. This can take several minutes.')
+    with tempfile.TemporaryDirectory() as tmp:
+        with subprocess.Popen([str(BIN)],cwd=tmp,start_new_session=True,creationflags=FLAGS,
+              env={**os.environ,'DISABLE_TELEMETRY':'1','PLAYWRIGHT_INSTALL_ONLY':'1'},
+              stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as proc:
+            deadline=time.monotonic()+600
+            while proc.poll() is None:
+                if cancel.wait(.25) or time.monotonic()>deadline:
+                    if os.name=='nt':subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],creationflags=FLAGS,timeout=10)
+                    else:os.killpg(proc.pid,signal.SIGKILL)
+                    return False
+            return proc.returncode==0 and NODE.exists()
+
 CENTRES={'bengaluru':'12.9716,77.5946','panchkula':'30.6942,76.8606','patna':'25.5941,85.1376','chandigarh':'30.7333,76.7794','karnal':'29.6857,76.9905','mohali':'30.7046,76.7179','lucknow':'26.8467,80.9462'}
 
 def search(row,cancel,runner=BIN,detailed=False):
@@ -20,13 +39,11 @@ def search(row,cancel,runner=BIN,detailed=False):
         (p/'query.txt').write_text(query+'\n',encoding='utf8')
         args=[str(runner),'-fast-mode','-geo',geo,'-radius','30000','-depth','1','-c','1','-lang','en','-input','query.txt','-json','-results','matches.jsonl','-exit-on-inactivity','12s']
         if detailed=='card':
-            cache=Path(os.environ['LOCALAPPDATA']) if os.name=='nt' else Path.home()/'Library/Caches'
-            node=cache/'ms-playwright-go/1.64.1'/('node.exe' if os.name=='nt' else 'node')
-            args=[str(node),str(ROOT/'maps_card.cjs')]
+            args=[str(NODE),str(ROOT/'maps_card.cjs')]
         elif detailed:
             args=[str(runner),'-depth','1','-c','1','-lang','en','-input','query.txt','-json','-results','matches.jsonl','-exit-on-inactivity','20s']
         with open(p/'log','wb') as log:
-            proc=subprocess.Popen(args,cwd=tmp,start_new_session=True,env={**os.environ,'DISABLE_TELEMETRY':'1'},stdout=log,stderr=log)
+            proc=subprocess.Popen(args,cwd=tmp,start_new_session=True,creationflags=FLAGS,env={**os.environ,'DISABLE_TELEMETRY':'1'},stdout=log,stderr=log)
             end=time.monotonic()+(50 if detailed else 18)
             while proc.poll() is None:
                 if cancel.wait(.12) or time.monotonic()>end:
@@ -81,6 +98,8 @@ def lookup(row,progress,cancel):
         skip_card=False
         log('Google Maps · '+('name only · ' if wide else '')+('place card' if detailed=='card' else 'browser search' if detailed else 'fast search'))
         try:
+            if detailed and not browser_ready(log,cancel):
+                return dict(status='Retry',source='Google Maps',note='Chromium setup failed. Check connectivity and retry.',steps=steps)
             hits,raw,rc=search(dict(row,wide=wide),cancel,detailed=detailed)
         except (OSError,ValueError) as exc:
             log('Maps unavailable · '+type(exc).__name__)

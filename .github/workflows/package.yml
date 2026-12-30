@@ -1,0 +1,57 @@
+name: Release packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [release-0.4]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows-x64
+          - os: macos-15
+            platform: macOS-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python setup_maps.py
+      - run: python build_desktop.py --without-data
+      - name: Test browser runtime
+        run: python -c "import maps_source as m, subprocess; subprocess.run([str(m.NODE), 'release/check-browser.cjs'],check=True)"
+      - name: Windows packaged window and archive
+        if: runner.os == 'Windows'
+        run: |
+          $p = Start-Process -FilePath "dist/Paramam Finder/Paramam Finder.exe" -ArgumentList '--test' -PassThru
+          if (!$p.WaitForExit(90000) -or !(Test-Path passed.txt)) { throw 'Window test failed' }
+          if (!(Test-Path 'dist/Paramam Finder/_internal/maps-engine.exe')) { throw 'Missing Maps executable' }
+          Copy-Item release/*.txt 'dist/Paramam Finder/'
+          Compress-Archive 'dist/Paramam Finder' Paramam-Finder-0.4.0-Windows-x64.zip
+      - name: Mac packaged window and archive
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          app="dist/Paramam Finder.app"
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/Frameworks/maps-engine"
+          "$app/Contents/MacOS/Paramam Finder" --test
+          test -s passed.txt
+          mkdir "Paramam Finder"
+          cp release/*.txt "Paramam Finder/"
+          ditto "$app" "Paramam Finder/Paramam Finder.app"
+          ditto -c -k --keepParent "Paramam Finder" Paramam-Finder-0.4.0-macOS-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: Paramam-Finder-*.zip
+          compression-level: 0
+          if-no-files-found: error

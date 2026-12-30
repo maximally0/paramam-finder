@@ -16,7 +16,11 @@ from bs4 import BeautifulSoup
 from ddgs.engines.duckduckgo import Duckduckgo
 from ddgs.engines.yahoo import Yahoo
 
+import sys
 DIRECTORY=Path(__file__).with_name('india.sqlite')
+if getattr(sys,'frozen',False) and not DIRECTORY.exists():
+    exe=Path(sys.executable)
+    DIRECTORY=(exe.parents[3] if sys.platform=='darwin' else exe.parent)/'india.sqlite'
 ENGINES={'Yahoo':Yahoo,'DuckDuckGo':Duckduckgo}
 UA='ParamamFinder/0.2 (+https://github.com/maximally0/paramam-finder)'
 SUFFIX=re.compile(r'\b(private|pvt|ltd|limited|llp|m/s|the|and)\b',re.I)

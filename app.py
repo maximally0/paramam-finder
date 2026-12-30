@@ -182,7 +182,7 @@ def test_server(server):
 def desktop(server,check):
     global WINDOW
     import webview
-    WINDOW=webview.create_window('Finder by Paramam · Queue preview','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
+    WINDOW=webview.create_window('Finder by Paramam · 0.4.0','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
     def verify():
         try:
             WINDOW.events.loaded.wait(10)
@@ -211,7 +211,7 @@ def main():
                 fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
             import webview
-            webview.create_window('Finder by Paramam · Queue preview',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
+            webview.create_window('Finder by Paramam · 0.4.0',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
             webview.start()
             return
     server=serve(folder)

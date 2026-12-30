@@ -1,0 +1,22 @@
+Paramam Finder 0.4.0
+
+Extract the entire ZIP. Keep every folder together.
+Windows 10/11 x64: double-click Paramam Finder.exe. Microsoft Edge WebView2
+is required. Mac (Apple silicon): open Paramam Finder.app.
+These builds are not publisher signed or notarized. Use only verified downloads.
+
+Try one business with its city first. Maps is on by default and sends names
+and locations to Google. The first browser lookup can take several minutes
+as Chromium installs for this user. No Python or API key is required.
+For spreadsheets, choose Import list, check each file and its columns,
+select a source and start. On external lookups the queue defaults to one
+company start per minute. Keep the computer awake. Check numbers before use.
+
+Use only permitted sources. Google's terms prohibit mass downloads and
+bulk feeds. Pacing does not override those restrictions. The public package
+does not contain a customer database or the optional offline India index.
+Place a compatible india.sqlite beside the executable or .app before opening.
+Export Excel before clearing the local workspace. Older v0.1 sessions do not migrate.
+
+https://github.com/maximally0/paramam-finder/blob/v0.4.0/docs/guide.md
+Maps integration: gosom/google-maps-scraper v1.33.0. See GOSOM-LICENSE.txt.
