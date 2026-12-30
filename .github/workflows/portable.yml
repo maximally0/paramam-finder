@@ -21,7 +21,10 @@ jobs:
       - name: Extract ZIP and run batch file in Chromium
         run: |
           python -m zipfile -e Paramam-Finder-Windows-Portable.zip "test folder"
-          python -c "import maps_source as m, subprocess; subprocess.run([str(m.NODE), 'release/check-portable.cjs'],check=True)"
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+          & ".\test folder\Finder\runtime\python.exe" -B -X utf8 -c "import sys, pathlib, maps_source as m; assert all(pathlib.Path(x).is_relative_to(m.ROOT) for x in sys.path), sys.path; assert m.BIN.exists(); print(sys.path)"
+          if ($LASTEXITCODE) { throw "Unexpected runtime dependency" }
+          & ".\test folder\Finder\runtime\python.exe" -B -X utf8 -c "import maps_source as m, subprocess; subprocess.run([str(m.NODE), 'release/check-portable.cjs'],check=True)"
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-Portable

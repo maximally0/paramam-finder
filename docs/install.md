@@ -1,8 +1,18 @@
 [← Finder](../README.md) / Installation
 
-# Install Finder 0.4.0
+# Install Finder
 
-[Get the release ZIP for your platform](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.0). Extract everything into a new folder before opening it. The packages include the Maps engine. Allow the first browser search several minutes for Chromium setup. The optional India data file is separate. Place a compatible india.sqlite beside the executable or Mac app and restart.
+[Get the release ZIP for your platform](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.1). Extract everything into a new folder before opening it. The packages include the Maps engine. Allow the first browser search several minutes for Chromium setup. The optional India data file is separate. Place a compatible india.sqlite beside the executable or Mac app and restart.
+
+## Windows quick start
+
+1. Close any running Finder app. [Download the portable ZIP for Windows x64](https://github.com/maximally0/paramam-finder/releases/download/v0.4.1/Paramam-Finder-Windows-Portable.zip).
+2. Right-click the ZIP, select **Extract All** and open the extracted **Finder** folder.
+3. Double-click **Start-Finder.bat**. Leave the console open while using Finder. No system Python or WebView2 installation is required.
+4. If no tab appears, paste the printed local address into Chrome or Edge. Press Enter in the console to reopen the tab. The address changes on restart.
+5. Export Excel through the browser. Pause the queue before typing **Q** and pressing Enter in the console to quit.
+
+The Windows versions share the saved queue for the current Windows account. Keep the optional india.sqlite next to the batch file. If the launcher reports missing files, extract the entire archive again to a short path. If Windows blocks a file, check the download source and checksum and keep security protections enabled.
 
 ## Build from source instead
 
@@ -25,7 +35,7 @@ python3.12 -m venv .venv
 
 ## Windows
 
-**ZIP install** — Extract and double-click Paramam Finder.exe. Keep the _internal folder with it. The package is unsigned. Use the release checksums to verify the download. The following commands are optional for building from source.
+Run app.py with --browser for the portable interface. The native window requires WebView2.
 
 Use 64-bit Python 3.12, Git and [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Run in PowerShell. Windows CI checks the packaged application and a synthetic Chromium page. Live Maps results depend on network and provider access.
 

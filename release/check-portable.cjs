@@ -2,7 +2,12 @@ const {chromium}=require(require('node:path').join(require('node:path').dirname(
 const {spawn}=require('node:child_process')
 const {once}=require('node:events')
 async function test(){
- const proc=spawn('cmd.exe',['/d','/c','call "test folder\\Finder\\Start-Finder.bat" --test'],{stdio:['ignore','pipe','inherit']})
+ const env={...process.env}
+ for(const key of Object.keys(env))if(/^(path|python.*|virtual_env|pkg_config_path)$/i.test(key))delete env[key]
+ env.PATH=env.SystemRoot+'\\System32;'+env.SystemRoot
+ const proc=spawn('cmd.exe',['/d','/c','Finder\\Start-Finder.bat','--test'],{
+   cwd:'test folder',env,stdio:['ignore','pipe','inherit']
+ })
  const done=once(proc,'exit')
  let output=''
  const address=await new Promise((resolve,reject)=>{

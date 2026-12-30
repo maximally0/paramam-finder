@@ -3,11 +3,11 @@
 <div align="center">
 
 [![Desktop checks](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml)
-![Preview](https://img.shields.io/badge/desktop-0.4.0-2268ED)
+![Preview](https://img.shields.io/badge/portable-0.4.1-2268ED)
 ![Python](https://img.shields.io/badge/Python-3.12-142746)
 ![Formats](https://img.shields.io/badge/import-CSV_%2B_XLSX-167556)
 
-**[Install on Mac](docs/install.md#macos) · [Install on Windows](docs/install.md#windows) · [Sample CSV](examples/sample.csv) · [How it works](docs/guide.md)**
+**[Install on Mac](docs/install.md#macos) · [Install on Windows](docs/install.md#windows-quick-start) · [Sample CSV](examples/sample.csv) · [How it works](docs/guide.md)**
 
 </div>
 
@@ -17,9 +17,9 @@ Finder is a desktop app for looking up Indian businesses. Paste one name or drop
 
 The original use case was simple. My father had a long list of businesses and a lot of manual searching ahead of him. The names were there. The phone numbers weren’t.
 
-> **[Download Windows x64](https://github.com/maximally0/paramam-finder/releases/download/v0.4.0/Paramam-Finder-0.4.0-Windows-x64.zip)** · **[Download Mac (Apple silicon)](https://github.com/maximally0/paramam-finder/releases/download/v0.4.0/Paramam-Finder-0.4.0-macOS-arm64.zip)** · [Release notes and checksums](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.0)
+> **[Download Windows x64 · BAT launcher](https://github.com/maximally0/paramam-finder/releases/download/v0.4.1/Paramam-Finder-Windows-Portable.zip)** · **[Download Mac (Apple silicon)](https://github.com/maximally0/paramam-finder/releases/download/v0.4.0/Paramam-Finder-0.4.0-macOS-arm64.zip)** · [Release notes and checksums](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.1)
 >
-> Extract the entire ZIP. Open Paramam Finder and keep its companion files in place. The first browser lookup downloads Chromium. No Python or paid API key is required for these downloads. External search availability varies.
+> Extract the entire ZIP. On Windows double-click **Start-Finder.bat** and keep the console open. On Mac open **Paramam Finder.app**. The first browser lookup downloads Chromium. No Python or paid API key is required for these downloads. External search availability varies.
 
 ![Finder processing six fictional businesses with the phone inspector open](docs/workspace.png)
 
