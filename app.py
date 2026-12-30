@@ -22,7 +22,7 @@ import sheets
 import importer
 
 UI=Path(__file__).with_name('ui')
-BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'MapsPreview'
+BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'QueuePreview'
 TOKEN=secrets.token_hex(32)
 WINDOW=None
 
@@ -81,23 +81,30 @@ class Handler(BaseHTTPRequestHandler):
                     configs.append(dict(title=title,**cfg))
                 if not configs:raise ValueError('No rows found. Check the sheet or save it as CSV.')
                 batch=secrets.token_hex(8)
-                self.server.upload=(batch,corpus)
+                if len(self.server.uploads)>=40:self.server.uploads.pop(next(iter(self.server.uploads)))
+                self.server.uploads[batch]=corpus
                 return self.reply(dict(batch=batch,configs=configs))
             d=json.loads(raw or '{}')
+            if self.path=='/rate':
+                q.set_rate(d['seconds'])
+                return self.reply(True)
             if self.path in ('/mapping','/import'):
-                batch,tables=self.server.upload
-                if batch!=d['batch']:raise ValueError('Select the file again.')
-                sheet=tables[d['index']]
-                config=d['config']
-                info=importer.build(sheet,config)
-                if self.path=='/mapping':
-                    info['count']=len(info['rows'])
-                    info['rows']=info['rows'][:4]
-                    return self.reply(info)
-                if not info['rows']:raise ValueError('Choose a business name column first.')
-                ids=q.add(info['rows'],bool(d['online']),bool(d.get('maps')))
-                self.server.upload=(None,[])
-                if ids and not q.busy:q.run()
+                items=d.get('files') or [d]
+                collected=[]
+                for item in items:
+                    tables=self.server.uploads.get(item['batch'])
+                    if tables is None:raise ValueError('Preview expired. Select the files again.')
+                    info=importer.build(tables[item['index']],item['config'])
+                    if self.path=='/mapping':
+                        info['count']=len(info['rows'])
+                        info['rows']=info['rows'][:4]
+                        return self.reply(info)
+                    if not info['rows']:raise ValueError('Choose a business name column for each file.')
+                    collected.extend(info['rows'])
+                if 'rate' in d:q.set_rate(d['rate'])
+                ids=q.add(collected,bool(d['online']),bool(d.get('maps')))
+                for item in items:self.server.uploads.pop(item['batch'],None)
+                if ids:q.run(automatic=True)
                 return self.reply(ids)
             if self.path=='/paste':
                 fields=importer.paste(d['text'])
@@ -114,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(True)
             if self.path=='/add':
                 ids=q.add(d['rows'],bool(d['online']),bool(d.get('maps')))
-                if ids and not q.busy:q.run()
+                if ids:q.run(automatic=True)
                 return self.reply(ids)
             if self.path=='/action':
                 q.action(d['op'],d.get('ids',[]),d.get('web',False),d.get('website'),bool(d.get('maps')))
@@ -141,6 +148,7 @@ def serve(folder):
     folder.mkdir(exist_ok=True,parents=True)
     server=LocalServer(('127.0.0.1',0),Handler)
     server.host='127.0.0.1:'+str(server.server_port)
+    server.uploads={}
     server.queue=Queue(folder/'lookup.sqlite')
     threading.Thread(target=server.serve_forever,daemon=True).start()
     return server
@@ -174,7 +182,7 @@ def test_server(server):
 def desktop(server,check):
     global WINDOW
     import webview
-    WINDOW=webview.create_window('Finder by Paramam · Maps preview','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
+    WINDOW=webview.create_window('Finder by Paramam · Queue preview','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
     def verify():
         try:
             WINDOW.events.loaded.wait(10)
@@ -203,7 +211,7 @@ def main():
                 fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
             import webview
-            webview.create_window('Finder by Paramam · Maps preview',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
+            webview.create_window('Finder by Paramam · Queue preview',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
             webview.start()
             return
     server=serve(folder)

@@ -2,7 +2,7 @@ name: Desktop preview checks
 on:
   workflow_dispatch:
   push:
-    branches: [desktop-preview]
+    branches: [desktop-preview, main]
 permissions:
   contents: read
 jobs:

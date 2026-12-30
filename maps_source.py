@@ -3,7 +3,9 @@ from pathlib import Path
 import finder,signal
 
 ROOT=Path(__file__).resolve().parent
-BIN=ROOT/'maps-engine'
+ENGINE='maps-engine.exe' if os.name=='nt' else 'maps-engine'
+BIN=ROOT/ENGINE
+if not BIN.exists():BIN=ROOT/'private-maps'/ENGINE
 if not BIN.exists():BIN=ROOT/'private-maps/google_maps_scraper-1.33.0-darwin-arm64'
 CENTRES={'bengaluru':'12.9716,77.5946','panchkula':'30.6942,76.8606','patna':'25.5941,85.1376','chandigarh':'30.7333,76.7794','karnal':'29.6857,76.9905','mohali':'30.7046,76.7179','lucknow':'26.8467,80.9462'}
 
@@ -18,7 +20,9 @@ def search(row,cancel,runner=BIN,detailed=False):
         (p/'query.txt').write_text(query+'\n',encoding='utf8')
         args=[str(runner),'-fast-mode','-geo',geo,'-radius','30000','-depth','1','-c','1','-lang','en','-input','query.txt','-json','-results','matches.jsonl','-exit-on-inactivity','12s']
         if detailed=='card':
-            args=[str(Path.home()/'Library/Caches/ms-playwright-go/1.64.1/node'),str(ROOT/'maps_card.cjs')]
+            cache=Path(os.environ['LOCALAPPDATA']) if os.name=='nt' else Path.home()/'Library/Caches'
+            node=cache/'ms-playwright-go/1.64.1'/('node.exe' if os.name=='nt' else 'node')
+            args=[str(node),str(ROOT/'maps_card.cjs')]
         elif detailed:
             args=[str(runner),'-depth','1','-c','1','-lang','en','-input','query.txt','-json','-results','matches.jsonl','-exit-on-inactivity','20s']
         with open(p/'log','wb') as log:
@@ -26,7 +30,9 @@ def search(row,cancel,runner=BIN,detailed=False):
             end=time.monotonic()+(50 if detailed else 18)
             while proc.poll() is None:
                 if cancel.wait(.12) or time.monotonic()>end:
-                    os.killpg(proc.pid,signal.SIGKILL)
+                    if os.name=='nt':
+                        subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True,timeout=5)
+                    else:os.killpg(proc.pid,signal.SIGKILL)
                     proc.wait()
                     raise TimeoutError()
         raw=(p/'log').read_text(errors='replace')

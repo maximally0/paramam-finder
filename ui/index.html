@@ -29,7 +29,7 @@
 <p id="privacy">Maps receives the business name and location. GSTIN stays local.</p>
 </div>
 <div class="group bottom"><button id="retry"><u>refresh-cw</u> Retry unavailable</button><button id="sweep"><u>globe</u> Search gaps online</button><button id="clear"><u>trash-2</u> Clear workspace</button></div>
-<div class="identity"><span>P</span><div>Finder by Paramam<small>Maps preview · 0.3</small></div></div>
+<div class="identity"><span>P</span><div>Finder by Paramam<small>Queue preview · 0.4</small></div></div>
 </div>
 </aside>
 <main>
@@ -46,7 +46,7 @@
 </section>
 <section class="listing">
 <div class="line"><h2 id="viewtitle">All businesses</h2><span class="badge" id="filtered">0</span><label class="filter push"><u>search</u><input id="filter" placeholder="Filter list" aria-label="Filter list"></label></div>
-<div class="line" id="queue" hidden><div><div id="progress"></div><progress value="0" max="1"></progress></div><button id="pause">Pause</button></div>
+<div class="line" id="queue" hidden><div><div id="progress"></div><progress value="0" max="1"></progress></div><select aria-label="Online pace" id="speed"><option value="60">60 sec</option><option value="30">30 sec</option></select><button id="pause">Pause</button></div>
 <p id="notice" hidden></p>
 <div id="records"></div>
 <div class="line" id="paging" hidden><button id="prev"><u>chevron-left</u> Previous</button><span id="page"></span><button class="push" id="next">Next <u>chevron-right</u></button></div>

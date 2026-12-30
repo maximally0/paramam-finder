@@ -55,9 +55,10 @@ async function action(op,ids=[],more={}){
 }
 function progress(){
  const count=rows.filter(views[5][2]).length
- $('health').textContent=latest.busy?'Searching':count?'Paused':'Ready'
+ $('health').textContent=latest.busy?(latest.waiting?'Waiting':'Searching'):count?'Paused':'Ready'
  document.body.classList.toggle('working',latest.busy)
  $('queue').hidden=!count&&!latest.busy
+ if(document.activeElement!==$('speed'))$('speed').value=String(latest.rate)
  $('pause').textContent=latest.busy?'Pause':'Resume'
  $('progress').textContent=(rows.length-count)+' of '+rows.length+' processed'+(latest.waiting?' · Next in '+latest.waiting+'s':!latest.busy&&count?' · Paused':'')
  let bar=document.querySelector('progress');bar.max=rows.length||1;bar.value=rows.length-count
@@ -153,11 +154,12 @@ $('online').onchange=()=>{
 function gaps(){return rows.filter(r=>['No match','Retry','Partial'].includes(r.status)).map(r=>r.id)}
 $('sweep').onclick=()=>confirmAction('Search '+gaps().length+' gaps online?',privacy+' This reruns all missing, partial and unavailable entries.','Start web checks',()=>action('web',gaps(),{web:true}))
 $('retry').onclick=()=>action('retry')
+$('speed').onchange=async()=>{await call('rate',{seconds:Number($('speed').value)});await refresh()}
 $('pause').onclick=()=>action(latest.busy?'pause':'run')
 $('clear').onclick=()=>confirmAction('Clear workspace?','All saved rows will be removed from this preview. Export a copy first.','Remove rows',()=>{selected=0;view=0;return action('clear')})
 $('theme').onclick=()=>{$('theme').innerHTML=icon(document.body.classList.toggle('night')?'sun':'moon')}
 function help(){
- modal('Finder by Paramam','<p>Maps preview 0.3 · Single searches use Google Maps first. Names and locations go to Google. Imports require a separate check mark. Maps mode does not use Yahoo or DuckDuckGo. A missed match falls back to the local directory. Closing pauses pending work. Resume when you reopen Finder.</p><h3>Matching</h3><p>Use a trading name and city for the best results. We compare normalized names and locations with the December 2026 Overture Places extract. Coverage varies. Directory numbers may be old or shared. Review every match.</p><h3>Optional web checks</h3><p>'+privacy+' Use Browser to complete checks manually and paste a number. A block or timeout can leave a row unavailable. Add a site with Check again or retry later.</p><h3>Spreadsheets</h3><p>Check the proposed columns and row range. Only the selected business details are retained. Export includes all rows and source notes. Clear workspace removes this preview’s saved rows.</p><button id="credits">Overture Maps attribution '+icon('external-link')+'</button>')
+ modal('Finder by Paramam','<p>Queue preview 0.4 · Single searches use Google Maps first. Names and locations go to Google. Imports require a separate check mark. Maps mode does not use Yahoo or DuckDuckGo. A missed match falls back to the local directory. Closing pauses pending work. Resume when you reopen Finder.</p><h3>Matching</h3><p>Use a trading name and city for the best results. We compare normalized names and locations with the December 2026 Overture Places extract. Coverage varies. Directory numbers may be old or shared. Review every match.</p><h3>Optional web checks</h3><p>'+privacy+' Use Browser to complete checks manually and paste a number. A block or timeout can leave a row unavailable. Add a site with Check again or retry later.</p><h3>Spreadsheets</h3><p>Check the proposed columns and row range. Only the selected business details are retained. Export includes all rows and source notes. Clear workspace removes this preview’s saved rows.</p><button id="credits">Overture Maps attribution '+icon('external-link')+'</button>')
  $('credits').onclick=()=>call('open',{link:'https://docs.overturemaps.org/attribution/#places'})
 }
 $('help').onclick=help
@@ -207,39 +209,64 @@ $('search').onsubmit=async e=>{
  if(await add([row],$('online').checked))$('search').reset()
 }
 function importDialog(){
- modal('Import a list','<p>Finder looks for names, GSTINs, locations, websites and mobiles, even when column labels are missing. You can change the suggestions.</p><label class="drop">'+icon('file-spreadsheet')+'Choose Excel or CSV<input hidden type="file" id="file" accept=".xlsx,.csv"></label><div id="preview"></div>')
- $('file').onchange=e=>load(e.target.files[0])
+ modal('Import a list','<p>Finder looks for names, GSTINs, locations, websites and mobiles, even when column labels are missing. You can change the suggestions.</p><label class="drop">'+icon('file-spreadsheet')+'Choose Excel or CSV<input hidden type="file" id="file" multiple accept=".xlsx,.csv"></label><div id="preview"></div>')
+ $('file').onchange=e=>load([...e.target.files])
 }
 $('import').onclick=importDialog
 window.ondragover=e=>e.preventDefault()
-window.ondrop=e=>{e.preventDefault();importDialog();load(e.dataTransfer.files[0])}
-async function load(file){
- if(!file)return
- if(!/\.(csv|xlsx)$/i.test(file.name))throw Error('Choose a .csv or .xlsx file.')
- $('preview').textContent='Inspecting headings and cell patterns…'
- let upload
- try{upload=await call(file.name.toLowerCase().endsWith('xlsx')?'xlsx':'csv',file,60000)}
- catch(e){$('preview').textContent=e.message;return}
- const {configs,batch}=upload
+window.ondrop=e=>{e.preventDefault();importDialog();load([...e.dataTransfer.files])}
+async function load(input){
+ const files=Array.isArray(input)?input:[input]
+ if(!files.length)return
+ if(files.length>40)throw Error('Select at most 40 files together.')
+ const sets=[]
+ try{
+  for(const file of files){
+   if(!/\.(csv|xlsx)$/i.test(file.name))throw Error('Choose .csv or .xlsx files.')
+   $('preview').textContent='Reading '+file.name+'…'
+   const u=await call(file.name.toLowerCase().endsWith('xlsx')?'xlsx':'csv',file,60000)
+   const index=u.configs.findIndex(c=>c.mapping.name!==undefined)
+   sets.push({...u,file,index:Math.max(0,index)})
+  }
+ }catch(e){$('preview').textContent=e.message;return}
+ let {file,batch,configs}=sets[0]
  const titles={name:'Business *',city:'City',state:'State',gst:'GSTIN',website:'Website',mobile:'Mobile'}
- modal('Check the columns','<small>'+esc(file.name)+' · Detected locally. Review before running.</small><select id="sheet" aria-label="Sheet">'+configs.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · '+s.total+' rows</option>').join('')+'</select><div id="mapFields"></div><div id="sample"></div><label><input type="checkbox" id="usemaps"> Search Google Maps first (up to 10 rows, names and locations sent to Google)</label><label><input type="checkbox" id="allow" '+($('online').checked?'checked':'')+'> Enable web fallback for this list</label><small>'+privacy+'</small><div class="line btns"><button id="back">Choose another file</button><button class="dark push" id="start" disabled>Import</button></div>')
+ modal('Check the columns','<small>'+esc(file.name)+' · Detected locally. Review before running.</small><select id="sheet" aria-label="Sheet">'+configs.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · '+s.total+' rows</option>').join('')+'</select><div id="mapFields"></div><div id="sample"></div><label><input type="checkbox" id="usemaps" > Google Maps first · sends names and locations to Google</label><label><input type="checkbox" id="allow" '+($('online').checked?'checked':'')+'> Enable web fallback for this list</label><small>'+privacy+'</small><div class="line btns"><button id="back">Choose another file</button><button class="dark push" id="start" disabled>Import</button></div>')
  $('modal').classList.add('wide')
+ $('inside').querySelector('small').textContent=files.length+' file(s) · Review detected columns before running.'
+ $('sheet').insertAdjacentHTML('beforebegin','<select id="pickfile" aria-label="File">'+files.map((f,i)=>'<option value="'+i+'">'+esc(f.name)+'</option>').join('')+'</select>')
+ $('sample').insertAdjacentHTML('afterend','<label>Online pace <select id="pace"><option value="60">One company per minute</option><option value="30">One every 30 seconds</option></select></label><small id="duration"></small>')
+ $('pace').value=String(latest.rate||60)
+ $('usemaps').checked=$('maps').checked
+
  $('back').onclick=importDialog
  $('usemaps').onchange=()=>{if($('usemaps').checked)$('allow').checked=false}
  $('allow').onchange=()=>{if($('allow').checked)$('usemaps').checked=false}
  const payload=()=>({batch,index:Number($('sheet').value),config:{mapping:Object.fromEntries(Object.keys(titles).filter(k=>$('m'+k).value!=='').map(k=>[k,Number($('m'+k).value)])),start:Number($('first').value),end:Number($('last').value)}})
  let serial=0,expected=0
+ const current=()=>sets[Number($('pickfile').value)]
+ const all=()=>sets.map(s=>({batch:s.batch,index:s.index,config:s.configs[s.index]}))
+ function estimate(){
+  const secs=Math.max(0,expected-1)*Number($('pace').value)
+  $('duration').textContent=($('allow').checked||$('usemaps').checked)?'Estimated pacing time for '+expected+' rows · '+Math.floor(secs/3600)+'h '+Math.ceil(secs%3600/60)+'m. Keep Finder open and the computer awake. Provider limits may pause the queue.':'Local only · no lookup delay.'
+ }
+ for(const id of ['pace','allow','usemaps'])$(id).addEventListener('change',estimate)
+
  const check=async()=>{
   let request=++serial
   $('start').disabled=true;$('sample').textContent='Checking rows…'
   try{
    const d=payload()
+   current().index=d.index;Object.assign(configs[d.index],d.config)
    if(d.config.mapping.name===undefined)throw Error('Select the column containing company names.')
    const s=await call('mapping',d,60000)
    if(request!==serial)return
-   expected=s.count
+   current().count=s.count
+   expected=sets.reduce((n,x)=>n+(x.count||0),0)
+   estimate()
    $('sample').innerHTML='<h3>'+s.count+' ready · '+s.skipped+' skipped</h3><small>'+esc([s.derived?s.derived+' states inferred from GSTIN':'',s.repaired?s.repaired+' shifted GSTINs recovered':''].filter(Boolean).join(' · '))+'</small><div class="examples">'+s.rows.map(r=>'<div><b>'+esc(r.name)+'</b><small>'+group(r.city,r.state,r.gst,r.website,r.provided)+'</small></div>').join('')+'</div>'
-   $('start').disabled=!expected
+   $('start').disabled=!expected||sets.some(x=>!x.count)
+   if($('start').disabled)$('sample').insertAdjacentHTML('beforeend','<small>Review files without usable rows in the file selector.</small>')
    $('start').textContent='Import '+expected+' rows'
   }catch(e){if($('sample')&&request===serial)$('sample').textContent=e.message}
  }
@@ -248,11 +275,22 @@ async function load(file){
   $('mapFields').innerHTML=(s.uncertain.length?'<p class="warn">Check the suggested '+s.uncertain.map(k=>titles[k]).join(', ')+' columns.</p>':'')+'<div class="mapping">'+Object.keys(titles).map(k=>'<label>'+titles[k]+'<select id="m'+k+'"><option value="">Ignore</option>'+s.columns.map((v,j)=>'<option value="'+j+'" '+(s.mapping[k]===j?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>').join('')+'<label>First data row<input type="number" id="first" min="1" max="'+s.total+'" value="'+s.start+'"></label><label>Last data row<input type="number" id="last" min="1" max="'+s.total+'" value="'+s.end+'"></label></div>'
   $('mapFields').onchange=check;check()
  }
- $('sheet').onchange=layout;layout()
+ function showFile(){
+  const entry=current()
+  batch=entry.batch;configs=entry.configs
+  $('sheet').innerHTML=configs.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · '+s.total+' rows</option>').join('')
+  $('sheet').value=entry.index;layout()
+ }
+ for(const [i,entry] of sets.entries()){
+  try{entry.count=(await call('mapping',all()[i],60000)).count}catch{entry.count=0}
+  $('pickfile').options[i].textContent=entry.file.name+' · '+(entry.count||'Check columns')
+ }
+ $('pickfile').onchange=showFile
+ $('sheet').onchange=layout;showFile()
  $('start').onclick=async()=>{
   $('start').disabled=true
   try{
-   const ids=await call('import',{...payload(),online:$('allow').checked,maps:$('usemaps').checked},90000)
+   const ids=await call('import',{files:all(),rate:Number($('pace').value),online:$('allow').checked,maps:$('usemaps').checked},90000)
    $('modal').close()
    if(ids.length){selected=ids[0];view=0;page=Math.floor(rows.length/25);$('filter').value='';await refresh()}
    toast(ids.length+' added · '+(expected-ids.length)+' duplicates skipped.')
