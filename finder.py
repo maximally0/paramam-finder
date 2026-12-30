@@ -37,7 +37,7 @@ def page(link):
     ip=socket.gethostbyname(host)
     if not ipaddress.ip_address(ip).is_global:return ''
     with urllib3.HTTPSConnectionPool(ip,server_hostname=host,assert_hostname=host,ca_certs=certifi.where(),cert_reqs='CERT_REQUIRED') as pool:
-        r=pool.urlopen('GET',u.path or '/',headers={'Host':host,'User-Agent':'ParamumFinder/1.0'},timeout=4,retries=False,redirect=False,preload_content=False)
+        r=pool.urlopen('GET',u.path or '/',headers={'Host':host,'User-Agent':'ParamamFinder/1.0'},timeout=4,retries=False,redirect=False,preload_content=False)
         if r.status!=200 or 'html' not in r.headers.get('Content-Type',''):return ''
         soup=BeautifulSoup(r.read(650000),'html.parser')
         return soup.get_text(' ',strip=True)[:40000]+' '+' '.join(a['href'] for a in soup.select('a[href^="tel:"],a[href^="mailto:"],a[href*="wa.me/"]'))

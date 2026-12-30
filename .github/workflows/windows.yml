@@ -23,5 +23,5 @@ jobs:
           Start-Process dist/Finder/Finder.exe -ArgumentList '--test' -Wait
           if (!(Test-Path passed.txt)) { throw 'Startup test failed' }
           Copy-Item README.md dist/Finder/Readme.txt
-          Compress-Archive dist/Finder Paramum-Finder-Windows-x64.zip
-          gh release create $env:GITHUB_REF_NAME Paramum-Finder-Windows-x64.zip --title "Finder by Paramum · Windows x64" --notes "Extract the entire ZIP and open Finder.exe. Unsigned portable build. Internet required for lookups. Review all results."
+          Compress-Archive dist/Finder Paramam-Finder-Windows-x64.zip
+          gh release create $env:GITHUB_REF_NAME Paramam-Finder-Windows-x64.zip --title "Finder by Paramam · Windows x64" --notes "Extract the entire ZIP and open Finder.exe. Unsigned portable build. Internet required for lookups. Review all results."

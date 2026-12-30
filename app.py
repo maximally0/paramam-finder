@@ -3,7 +3,7 @@ import sys,json,os,secrets,webbrowser,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 token=secrets.token_hex(20)
-home=Path(os.getenv('LOCALAPPDATA',Path.home()))/'ParamumFinder'
+home=Path(os.getenv('LOCALAPPDATA',Path.home()))/'ParamamFinder'
 state=home/'session.json'
 html=Path(__file__).with_name('index.html').read_text('utf8').replace('TOKEN_HERE',token).encode()
 lock=threading.Lock()
