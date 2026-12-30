@@ -22,7 +22,7 @@ import sheets
 import importer
 
 UI=Path(__file__).with_name('ui')
-BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'Preview'
+BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'MapsPreview'
 TOKEN=secrets.token_hex(32)
 WINDOW=None
 
@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
                     info['rows']=info['rows'][:4]
                     return self.reply(info)
                 if not info['rows']:raise ValueError('Choose a business name column first.')
-                ids=q.add(info['rows'],bool(d['online']))
+                ids=q.add(info['rows'],bool(d['online']),bool(d.get('maps')))
                 self.server.upload=(None,[])
                 if ids and not q.busy:q.run()
                 return self.reply(ids)
@@ -113,11 +113,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.checked.set()
                 return self.reply(True)
             if self.path=='/add':
-                ids=q.add(d['rows'],bool(d['online']))
+                ids=q.add(d['rows'],bool(d['online']),bool(d.get('maps')))
                 if ids and not q.busy:q.run()
                 return self.reply(ids)
             if self.path=='/action':
-                q.action(d['op'],d.get('ids',[]),d.get('web',False),d.get('website'))
+                q.action(d['op'],d.get('ids',[]),d.get('web',False),d.get('website'),bool(d.get('maps')))
             elif self.path=='/open':
                 link=d['link']
                 if not link.startswith('https://'):raise ValueError('Only HTTPS links can open.')
@@ -174,7 +174,7 @@ def test_server(server):
 def desktop(server,check):
     global WINDOW
     import webview
-    WINDOW=webview.create_window('Finder by Paramam','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
+    WINDOW=webview.create_window('Finder by Paramam · Maps preview','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
     def verify():
         try:
             WINDOW.events.loaded.wait(10)
@@ -203,7 +203,7 @@ def main():
                 fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
             import webview
-            webview.create_window('Finder by Paramam',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
+            webview.create_window('Finder by Paramam · Maps preview',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
             webview.start()
             return
     server=serve(folder)

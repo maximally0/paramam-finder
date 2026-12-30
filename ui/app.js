@@ -10,7 +10,7 @@ const views=[
  ['All businesses','building-2',()=>true],
  ['Need review','smartphone',r=>r.status==='Review'],
  ['Accepted','check-check',r=>r.status==='Accepted'],
- ['Missing mobile','search-x',r=>['No match','Partial','Rejected'].includes(r.status)],
+ ['Missing phone','search-x',r=>['No match','Partial','Rejected'].includes(r.status)],
  ['Unavailable','circle-alert',r=>r.status==='Retry'],
  ['In queue','clock-3',r=>['Searching','Queued'].includes(r.status)]]
 const label=s=>s==='Retry'?'Unavailable':s
@@ -70,7 +70,7 @@ function progress(){
 function render(){
  if(!selected&&rows.length)selected=latest.active||rows[0].id
  $('total').textContent=rows.length
- $('mobiles').textContent=rows.filter(r=>r.mobile).length
+ $('mobiles').textContent=rows.filter(r=>r.mobile||r.listed_phone).length
  $('accepted').textContent=rows.filter(views[2][2]).length
  $('directory').textContent=latest.directory?'Overture · Dec 2026':'Not installed'
  $('export').disabled=!rows.length
@@ -85,14 +85,14 @@ function render(){
 function showRows(){
  $('viewtitle').textContent=views[view][0]
  const q=$('filter').value.toLowerCase()
- filtered=rows.filter(r=>views[view][2](r)&&[r.name,r.city,r.gst,r.mobile,r.state].join(' ').toLowerCase().includes(q))
+ filtered=rows.filter(r=>views[view][2](r)&&[r.name,r.city,r.gst,r.mobile,r.listed_phone,r.state].join(' ').toLowerCase().includes(q))
  $('filtered').textContent=filtered.length
  page=Math.min(page,Math.max(0,Math.ceil(filtered.length/25)-1))
  const shown=filtered.slice(page*25,page*25+25)
  $('paging').hidden=filtered.length<=25
  $('prev').disabled=!page;$('next').disabled=(page+1)*25>=filtered.length
  $('page').textContent=(page+1)+' / '+Math.ceil(filtered.length/25)
- $('records').innerHTML=shown.map(r=>'<button class="row '+(r.id===selected?'selected':'')+'" data-id="'+r.id+'"><span class="initial a'+(r.id%4)+'">'+esc(r.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase())+'</span><span class="name"><b>'+esc(r.name)+'</b><small>'+group(r.city||r.state,r.mobile||r.source||(r.online?'Web enabled':'Local only'))+'</small></span>'+pill(r.status)+icon('chevron-right')+'</button>').join('')
+ $('records').innerHTML=shown.map(r=>'<button class="row '+(r.id===selected?'selected':'')+'" data-id="'+r.id+'"><span class="initial a'+(r.id%4)+'">'+esc(r.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase())+'</span><span class="name"><b>'+esc(r.name)+'</b><small>'+group(r.city||r.state,r.mobile||r.listed_phone||r.source||(r.maps?'Google Maps':r.online?'Web enabled':'Local only'))+'</small></span>'+pill(r.status)+icon('chevron-right')+'</button>').join('')
  if(!rows.length)$('records').innerHTML='<button class="drop" id="choose"><span class="folder">'+icon('file-spreadsheet')+'</span><h2>Start with a spreadsheet</h2><p>Drop a CSV or Excel file here, or browse files.</p></button><div class="steps">'+step('list-checks','Preview your list','Choose a sheet and check the first rows before starting.')+step('shield-check','Review possible mobiles','Check the location and source before accepting a number.')+'</div>'
  else if(!shown.length)$('records').innerHTML='<div class="empty"><h2>No businesses in this view</h2><p>Change your filter or choose another list.</p><button id="reset">Show all businesses</button></div>'
 }
@@ -107,11 +107,15 @@ function detail(){
  }
  let url=r.link?.startsWith('https://')?r.link:''
  let idle=latest.busy?' disabled':''
+ const phone=r.mobile?'+91 '+r.mobile.slice(0,5)+' '+r.mobile.slice(5):r.listed_phone
  const checked=r.status==='Accepted'
  el.innerHTML='<div class="details">'+pill(r.status)+'<h2>'+esc(r.name)+'</h2><p>'+group(r.city,r.state,r.gst)+'</p><hr>'+
- field('smartphone','Mobile candidate',r.mobile?'<div class="line"><span class="phone">+91 '+esc(r.mobile.slice(0,5))+' '+esc(r.mobile.slice(5))+'</span><button id="copy" aria-label="Copy number" class="icon">'+icon('copy')+'</button></div>':esc(({Queued:'Waiting in queue',Searching:'Looking for a mobile…',Retry:'Could not check sources'})[r.status]||'No mobile found'))+
+ field('smartphone',r.mobile?'Mobile candidate':'Company phone',phone?'<div class="line"><span class="phone">'+esc(phone)+'</span><button id="copy" aria-label="Copy number" class="icon">'+icon('copy')+'</button></div>':esc(({Queued:'Waiting in queue',Searching:'Looking for a phone…',Retry:'Could not check sources'})[r.status]||'No phone found'))+
+ (r.other_phones?field('phone','Other branches',esc(r.other_phones)):'')+
  (r.note?'<p>'+esc(r.note)+'</p>':'')+
- (r.mobile?'<div class="line">'+(checked?'':'<button class="dark" id="accept"'+idle+'>'+icon('check')+' Accept</button>')+'<button id="reject"'+idle+'>Reject</button></div>':'')+
+ (phone?'<div class="line">'+(checked?'':'<button class="dark" id="accept"'+idle+'>'+icon('check')+' Accept</button>')+'<button id="reject"'+idle+'>Reject</button></div>':'')+
+ (r.listing?field('map-pin','Maps listing',esc(r.listing)):'')+
+
  (r.address?field('map-pin','Address',esc(r.address)):'')+(r.email?field('mail','Email',esc(r.email)):'')+
  (r.source?field('database','Source',url?'<button id="source" class="link">'+esc(r.source)+' '+icon('external-link')+'</button><small>'+esc(url)+'</small>':esc(r.source)+'<small>'+esc(r.link)+'</small>'):'')+
  (r.website?field('globe','Website',esc(r.website)):'')+
@@ -119,12 +123,14 @@ function detail(){
  (r.steps?.length?'<hr><h3>Source checks</h3><ol class="activity">'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>':'')+'</div>'
  if($('accept'))$('accept').onclick=()=>action('approve',[r.id])
  if($('reject'))$('reject').onclick=()=>confirmAction('Reject this contact?','This removes the suggested number, address and email for this row.','Reject',()=>action('reject',[r.id]))
- if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('+91'+r.mobile)}catch{const a=document.createElement('textarea');document.body.append(a);a.value='+91'+r.mobile;a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('Select and copy the number manually.')}toast('Number copied')}
+ if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(phone)}catch{const a=document.createElement('textarea');document.body.append(a);a.value=phone;a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('Select and copy the number manually.')}toast('Number copied')}
  if($('source'))$('source').onclick=()=>call('open',{link:url})
  $('manual').onclick=()=>handoff(r)
  $('recheck').onclick=()=>{
-  modal('Check again','<p>'+esc(r.name)+'</p><label class="edit">'+icon('globe')+'<input id="newsite" aria-label="Website" placeholder="Company website (optional)" value="'+esc(r.website)+'"></label><label><input id="network" type="checkbox" '+(r.online||r.website?'checked':'')+'> Allow web fallback</label><p>'+privacy+'</p><p>Rechecking replaces this suggestion and resumes the queue.</p><button class="dark" id="go">Check again</button>')
-  $('go').onclick=async()=>{await action('recheck',[r.id],{web:$('network').checked,website:$('newsite').value});$('modal').close()}
+  modal('Check again','<p>'+esc(r.name)+'</p><label class="edit">'+icon('globe')+'<input id="newsite" aria-label="Website" placeholder="Company website (optional)" value="'+esc(r.website)+'"></label><label><input id="remap" type="checkbox" '+(r.maps?'checked':'')+'> Search Google Maps first (sends name and location)</label><label><input id="network" type="checkbox" '+(!r.maps&&(r.online||r.website)?'checked':'')+'> Allow web fallback</label><p>'+privacy+'</p><p>Rechecking replaces this suggestion and resumes the queue.</p><button class="dark" id="go">Check again</button>')
+  $('remap').onchange=()=>{if($('remap').checked)$('network').checked=false}
+  $('network').onchange=()=>{if($('network').checked)$('remap').checked=false}
+  $('go').onclick=async()=>{await action('recheck',[r.id],{web:$('network').checked,maps:$('remap').checked,website:$('newsite').value});$('modal').close()}
  }
 }
 function modal(title,html){$('modal').classList.remove('wide');$('title').textContent=title;$('inside').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
@@ -134,7 +140,13 @@ function confirmAction(title,message,ok,fn){
 }
 $('close').onclick=()=>$('modal').close()
 const privacy='Web fallback visits supplied or inferred sites and may send names and locations to Yahoo and DuckDuckGo. GSTIN fields stay local.'
+$('maps').onchange=()=>{
+ if($('maps').checked)$('online').checked=false
+ $('privacy').textContent=$('maps').checked?'Maps receives the business name and location. GSTIN stays local.':$('online').checked?privacy:'Lookups stay on this device.'
+ $('webmode').textContent=($('online').checked?'On':'Off')+' for new rows'
+}
 $('online').onchange=()=>{
+ if($('online').checked)$('maps').checked=false
  $('privacy').textContent=$('online').checked?privacy:'Lookups stay on this device.'
  $('webmode').textContent=($('online').checked?'On':'Off')+' for new rows'
 }
@@ -145,7 +157,7 @@ $('pause').onclick=()=>action(latest.busy?'pause':'run')
 $('clear').onclick=()=>confirmAction('Clear workspace?','All saved rows will be removed from this preview. Export a copy first.','Remove rows',()=>{selected=0;view=0;return action('clear')})
 $('theme').onclick=()=>{$('theme').innerHTML=icon(document.body.classList.toggle('night')?'sun':'moon')}
 function help(){
- modal('Finder by Paramam','<p>Desktop preview 0.2 · Data stays in a local database. Closing pauses pending work. Resume when you reopen Finder.</p><h3>Matching</h3><p>Use a trading name and city for the best results. We compare normalized names and locations with the December 2026 Overture Places extract. Coverage varies. Directory numbers may be old or shared. Review every match.</p><h3>Optional web checks</h3><p>'+privacy+' Use Browser to complete checks manually and paste a number. A block or timeout can leave a row unavailable. Add a site with Check again or retry later.</p><h3>Spreadsheets</h3><p>Check the proposed columns and row range. Only the selected business details are retained. Export includes all rows and source notes. Clear workspace removes this preview’s saved rows.</p><button id="credits">Overture Maps attribution '+icon('external-link')+'</button>')
+ modal('Finder by Paramam','<p>Maps preview 0.3 · Single searches use Google Maps first. Names and locations go to Google. Imports require a separate check mark. Maps mode does not use Yahoo or DuckDuckGo. A missed match falls back to the local directory. Closing pauses pending work. Resume when you reopen Finder.</p><h3>Matching</h3><p>Use a trading name and city for the best results. We compare normalized names and locations with the December 2026 Overture Places extract. Coverage varies. Directory numbers may be old or shared. Review every match.</p><h3>Optional web checks</h3><p>'+privacy+' Use Browser to complete checks manually and paste a number. A block or timeout can leave a row unavailable. Add a site with Check again or retry later.</p><h3>Spreadsheets</h3><p>Check the proposed columns and row range. Only the selected business details are retained. Export includes all rows and source notes. Clear workspace removes this preview’s saved rows.</p><button id="credits">Overture Maps attribution '+icon('external-link')+'</button>')
  $('credits').onclick=()=>call('open',{link:'https://docs.overturemaps.org/attribution/#places'})
 }
 $('help').onclick=help
@@ -178,9 +190,9 @@ $('name').onpaste=async e=>{
  if($('extra').hidden&&(row.gst||row.website))$('more').click()
  toast('Check the detected fields before searching.')
 }
-async function add(list,web){
- if(!latest.directory&&!web)return confirmAction('Use public web search?',privacy,'Search online',()=>add(list,true))
- const ids=await call('add',{rows:list,online:web},45000)
+async function add(list,web,maps=$('maps').checked){
+ if(!maps&&!latest.directory&&!web)return confirmAction('Use public web search?',privacy,'Search online',()=>add(list,true))
+ const ids=await call('add',{rows:list,online:web,maps},45000)
  if($('modal').open)$('modal').close()
  if(!ids.length)return toast('Already saved. Select the row and use Check again.')
  selected=ids[0];view=0;page=Math.floor(rows.length/25);$('filter').value=''
@@ -191,7 +203,7 @@ async function add(list,web){
 $('search').onsubmit=async e=>{
  e.preventDefault()
  const row=Object.fromEntries(keys.map(k=>[k,$(k).value.trim()]))
- if(row.website&&!$('online').checked)return confirmAction('Use the website?',privacy,'Allow for this row',async()=>{if(await add([row],true))$('search').reset()})
+ if(row.website&&!$('maps').checked&&!$('online').checked)return confirmAction('Use the website?',privacy,'Allow for this row',async()=>{if(await add([row],true))$('search').reset()})
  if(await add([row],$('online').checked))$('search').reset()
 }
 function importDialog(){
@@ -210,9 +222,11 @@ async function load(file){
  catch(e){$('preview').textContent=e.message;return}
  const {configs,batch}=upload
  const titles={name:'Business *',city:'City',state:'State',gst:'GSTIN',website:'Website',mobile:'Mobile'}
- modal('Check the columns','<small>'+esc(file.name)+' · Detected locally. Review before running.</small><select id="sheet" aria-label="Sheet">'+configs.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · '+s.total+' rows</option>').join('')+'</select><div id="mapFields"></div><div id="sample"></div><label><input type="checkbox" id="allow" '+($('online').checked?'checked':'')+'> Enable web fallback for this list</label><small>'+privacy+'</small><div class="line btns"><button id="back">Choose another file</button><button class="dark push" id="start" disabled>Import</button></div>')
+ modal('Check the columns','<small>'+esc(file.name)+' · Detected locally. Review before running.</small><select id="sheet" aria-label="Sheet">'+configs.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+' · '+s.total+' rows</option>').join('')+'</select><div id="mapFields"></div><div id="sample"></div><label><input type="checkbox" id="usemaps"> Search Google Maps first (up to 10 rows, names and locations sent to Google)</label><label><input type="checkbox" id="allow" '+($('online').checked?'checked':'')+'> Enable web fallback for this list</label><small>'+privacy+'</small><div class="line btns"><button id="back">Choose another file</button><button class="dark push" id="start" disabled>Import</button></div>')
  $('modal').classList.add('wide')
  $('back').onclick=importDialog
+ $('usemaps').onchange=()=>{if($('usemaps').checked)$('allow').checked=false}
+ $('allow').onchange=()=>{if($('allow').checked)$('usemaps').checked=false}
  const payload=()=>({batch,index:Number($('sheet').value),config:{mapping:Object.fromEntries(Object.keys(titles).filter(k=>$('m'+k).value!=='').map(k=>[k,Number($('m'+k).value)])),start:Number($('first').value),end:Number($('last').value)}})
  let serial=0,expected=0
  const check=async()=>{
@@ -238,7 +252,7 @@ async function load(file){
  $('start').onclick=async()=>{
   $('start').disabled=true
   try{
-   const ids=await call('import',{...payload(),online:$('allow').checked},90000)
+   const ids=await call('import',{...payload(),online:$('allow').checked,maps:$('usemaps').checked},90000)
    $('modal').close()
    if(ids.length){selected=ids[0];view=0;page=Math.floor(rows.length/25);$('filter').value='';await refresh()}
    toast(ids.length+' added · '+(expected-ids.length)+' duplicates skipped.')
@@ -246,9 +260,9 @@ async function load(file){
  }
 }
 function handoff(r){
- modal('Finish in your browser','<p>'+group(r.name,r.city,r.state)+'</p><div class="line"><button id="maps">Google Maps '+icon('external-link')+'</button><button id="web">Web search '+icon('external-link')+'</button></div><p>Search opens in your own browser with the business name and location. Complete any verification there. Finder cannot read your browser session.</p><label class="edit">'+icon('phone')+'<input id="number" aria-label="Mobile" placeholder="Indian mobile number"></label><label class="edit">'+icon('link-2')+'<input id="evidence" aria-label="Source" placeholder="Public source URL (optional)"></label><label><input type="checkbox" id="continue" checked> Resume remaining lookups after saving</label><button class="dark" id="saveManual">Save for review</button>')
+ modal('Finish in your browser','<p>'+group(r.name,r.city,r.state)+'</p><div class="line"><button id="manualMaps">Google Maps '+icon('external-link')+'</button><button id="web">Web search '+icon('external-link')+'</button></div><p>Search opens in your own browser with the business name and location. Complete any verification there. Finder cannot read your browser session.</p><label class="edit">'+icon('phone')+'<input id="number" aria-label="Mobile" placeholder="Indian mobile number"></label><label class="edit">'+icon('link-2')+'<input id="evidence" aria-label="Source" placeholder="Public source URL (optional)"></label><label><input type="checkbox" id="continue" checked> Resume remaining lookups after saving</label><button class="dark" id="saveManual">Save for review</button>')
  let query=encodeURIComponent([r.name,r.city,r.state].join(' '))
- $('maps').onclick=()=>call('open',{link:'https://www.google.com/maps/search/?api=1&query='+query})
+ $('manualMaps').onclick=()=>call('open',{link:'https://www.google.com/maps/search/?api=1&query='+query})
  $('web').onclick=()=>call('open',{link:'https://www.google.com/search?q='+query+'%20contact'})
  $('saveManual').onclick=async()=>{
   await call('manual',{id:r.id,phone:$('number').value,link:$('evidence').value,resume:$('continue').checked})

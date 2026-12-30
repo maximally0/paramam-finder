@@ -10,7 +10,7 @@
 <div class="brand"><img src="assets/paramam.png" alt="">paramam <em>Finder</em></div>
 <div id="signal"><i></i><span id="health">Connecting</span></div>
 <div class="stat"><b id="total">0</b> Businesses</div>
-<div class="stat"><b id="mobiles">0</b> Mobile candidates</div>
+<div class="stat"><b id="mobiles">0</b> Phone candidates</div>
 <div class="stat"><b id="accepted">0</b> Accepted</div>
 <button id="export" class="push" disabled><u>download</u> Export Excel</button>
 <button class="icon" id="theme" aria-label="Switch theme" title="Switch theme"><u>moon</u></button>
@@ -23,12 +23,13 @@
 <div class="group">
 <h3>Directory</h3><div id="views"></div></div>
 <div class="group"><h3>Data sources</h3>
+<label class="setting"><u>map-pin</u><span>Google Maps<small>First for single search</small></span><input id="maps" type="checkbox" role="switch" checked></label>
 <label class="setting"><u>database</u><span>India directory<small id="directory">Checking…</small></span></label>
 <label class="setting"><u>globe</u><span>Web fallback<small id="webmode">Off for new rows</small></span><input type="checkbox" id="online" role="switch"></label>
-<p id="privacy">Lookups stay on this device.</p>
+<p id="privacy">Maps receives the business name and location. GSTIN stays local.</p>
 </div>
 <div class="group bottom"><button id="retry"><u>refresh-cw</u> Retry unavailable</button><button id="sweep"><u>globe</u> Search gaps online</button><button id="clear"><u>trash-2</u> Clear workspace</button></div>
-<div class="identity"><span>P</span><div>Finder by Paramam<small>Desktop preview · 0.2</small></div></div>
+<div class="identity"><span>P</span><div>Finder by Paramam<small>Maps preview · 0.3</small></div></div>
 </div>
 </aside>
 <main>

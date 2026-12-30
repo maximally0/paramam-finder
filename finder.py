@@ -40,6 +40,19 @@ def mobile(t):
             return str(m.number.national_number)
     return ''
 
+def rank_phones(choices):
+    choices.sort(key=lambda x:(bool(x['mobile']),bool(x['listed_phone']),bool(x['local']),bool(x.get('website'))),reverse=True)
+    best=choices[0]
+    seen={re.sub(r'\D','',best['listed_phone'])[-10:]}
+    others=[]
+    for x in choices[1:]:
+        digits=re.sub(r'\D','',x['listed_phone'])[-10:]
+        if digits and digits not in seen:
+            others.append(x['listed_phone']+' · '+x['address'])
+            seen.add(digits)
+    best['other_phones']=' | '.join(others[:8])
+    return best
+
 def offline(row,db=DIRECTORY):
     if not db.is_file(): return None,'No offline directory installed'
     with closing(sqlite3.connect(db.as_uri()+'?mode=ro&immutable=1',uri=True)) as con:
@@ -48,19 +61,10 @@ def offline(row,db=DIRECTORY):
     city,state=region(row['city']),region(row['state'])
     chosen=[]
     for c,s,a,t,w,id_ in rows:
-        if city and city!=region(c) and city not in region(a): continue
-        if state and len(s)>2 and region(s)!=state: continue
-        if not city and state and region(s)!=state:continue
-        chosen.append(dict(mobile=mobile(t),address=a,website=w,source='Overture Maps',link=id_))
-    if not chosen:
-        # Matching trading names in a different district can supply a website
-        # hint, never an automatic phone match.
-        if len(rows)==1 and rows[0][4] and len(key(row['name']))>=8:
-            return dict(website=rows[0][4],source='Overture Maps',link=rows[0][5]),'Website hint only. Directory city differs.'
-        return None,'Name found, location differs'
-    if len(rows)>50 or len({(v['mobile'],v['address']) for v in chosen})>1:
-        return None,'Several branches match. Add a city or website.'
-    return chosen[0],'Exact name'+(' and location' if city or state else ' only')
+        same=bool(city==region(c) or city in region(a)) if city else (not state or state==region(s))
+        chosen.append(dict(mobile=mobile(t),address=a,website=w,source='Overture Maps',link=id_,listed_phone=t,local=same))
+    best=rank_phones(chosen)
+    return best,'Exact name and area' if best['local'] else 'Name match, other branch or unconfirmed area'
 
 def checked(link):
     link=link.strip()
@@ -155,8 +159,8 @@ def lookup(row,notify=lambda s:None,db=DIRECTORY):
     except (OSError,sqlite3.Error):
         best,reason=None,'Directory unreadable'
     log(reason)
-    if best and best.get('mobile'):
-        return result('Review','Directory match. Check the business and number before use.',best)
+    if best and best.get('listed_phone') and (best.get('mobile') or not row.get('online')):
+        return result('Review',reason+'. Check the listed phone.',best)
     if not row.get('online',False):
         if best:return result('Partial',reason.rstrip('.')+'. No usable local mobile.',best)
         return result('No match' if reason!='Directory unreadable' else 'Retry',reason)

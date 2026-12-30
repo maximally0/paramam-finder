@@ -5,6 +5,7 @@ import threading
 import time
 
 import finder
+import maps_source
 import sheets
 
 def child(pipe,row):
@@ -44,6 +45,14 @@ def isolated(row,progress,cancel,timeout=32,target=child):
 def perform(row,progress,cancel):
     if row.get('provided'):
         return dict(status='Review',mobile=row['provided'],source='Imported spreadsheet',steps=['Number found on this row'],note='Check the supplied number before accepting.')
+    if row.get('maps'):
+        hit=maps_source.lookup(row,progress,cancel)
+        if hit['status']!='No match' or cancel.is_set():return hit
+        local=finder.lookup(dict(row,online=False))
+        if local['status'] in ('Review','Partial'):
+            local['steps']=hit['steps']+local['steps']
+            return local
+        return hit
     local=finder.lookup(dict(row,online=False))
     if not row['online'] or local.get('mobile'):return local
     return isolated(row,progress,cancel)
@@ -72,7 +81,8 @@ class Queue:
         self.cooldown=0
         self.issue=0
 
-    def add(self,rows,online):
+    def add(self,rows,online,maps=False):
+        if maps and len(rows)>10:raise ValueError('Maps is for targeted lookups of up to 10 businesses. Use the local directory for larger lists.')
         with self.lock,self.db:
             added=[]
             for raw in rows:
@@ -80,7 +90,8 @@ class Queue:
                 if not finder.key(r['name']):raise ValueError('Include the business name before Pvt Ltd.')
                 if r['website']:r['website']=finder.checked(r['website'])[1]
                 identity=json.dumps([r[k].lower() for k in sheets.FIELDS])
-                r['online']=online
+                r['maps']=maps
+                r['online']=online and not maps
                 if raw.get('provided'):r['provided']=finder.mobile(raw['provided'])
                 cur=self.db.execute("INSERT OR IGNORE INTO jobs(identity,input,status,result,label) VALUES(?,?,'Queued','{}',?)",
                                     (identity,json.dumps(r),' '.join(r[k] for k in sheets.FIELDS).lower()))
@@ -147,7 +158,7 @@ class Queue:
                         self.message='Three consecutive source failures. Paused to avoid repeated requests. Check connections, then retry.'
                         break
                     more=self.db.execute("SELECT 1 FROM jobs WHERE status='Queued' LIMIT 1").fetchone()
-                if more and row['online'] and result.get('source') not in ('Overture Maps','Accepted contact','Imported spreadsheet'):
+                if more and (row['online'] or row.get('maps')) and result.get('source') not in ('Overture Maps','Accepted contact','Imported spreadsheet'):
                     self.cooldown=time.monotonic()+self.delay
                     self.cancel.wait(self.delay)
                     self.cooldown=0
@@ -160,7 +171,7 @@ class Queue:
                 self.cancel.set()
                 self.revision+=1
 
-    def action(self,op,ids,web=False,website=None):
+    def action(self,op,ids,web=False,website=None,maps=False):
         with self.lock,self.db:
             if op=='pause':
                 self.cancel.set()
@@ -182,12 +193,13 @@ class Queue:
                     r=json.loads(entry['input'])
                     data=json.loads(entry['result'])
                     if op in ('approve','reject'):
-                        if not data.get('mobile'):continue
+                        if not (data.get('mobile') or data.get('listed_phone')):continue
                         status='Accepted' if op=='approve' else 'Rejected'
-                        if op=='reject':data.update(mobile='',address='',email='',note='Rejected during review.')
+                        if op=='reject':data.update(mobile='',listed_phone='',other_phones='',address='',email='',note='Rejected during review.')
                     else:
                         if op=='web' and entry['status'] not in ('No match','Partial','Retry'):continue
-                        r['online']=web
+                        r['maps']=maps
+                        r['online']=web and not maps
                         r.pop('provided',None)
                         if website is not None:r['website']=finder.checked(website)[1] if website else ''
                         status='Queued'

@@ -77,7 +77,7 @@ class Providers(unittest.TestCase):
             db.close()
             with patch('finder.search',side_effect=AssertionError('Unexpected web request')):
                 self.assertEqual(finder.lookup(dict(R,online=True),db=path)['mobile'],N)
-                self.assertEqual(finder.lookup(dict(R,city='Kolkata'),db=path)['status'],'No match')
+                self.assertFalse(finder.lookup(dict(R,city='Kolkata'),db=path)['local'])
 
     def test_site_fallback(self):
         page=BeautifulSoup('<title>Sample Textiles</title><a href="tel:+919876543210">Call</a> Panchkula','html.parser')

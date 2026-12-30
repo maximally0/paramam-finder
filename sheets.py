@@ -34,9 +34,9 @@ def export(rows):
     sheet=book.active
     sheet.title='Contacts'
     sheet.append(['Company name','City','State','GSTIN','Website','Status','Mobile candidate',
-                  'Address','Email','Source','URL or place ID','Notes','Source checks'])
+                  'Address','Email','Source','URL or place ID','Notes','Source checks','Maps listing','Listed phone','Other branches'])
     for row in rows:
-        sheet.append([str(row.get(k) or '') for k in ('name','city','state','gst','website','status','mobile','address','email','source','link','note')]+[' | '.join(row.get('steps',[]))])
+        sheet.append([str(row.get(k) or '') for k in ('name','city','state','gst','website','status','mobile','address','email','source','link','note')]+[' | '.join(row.get('steps',[])),row.get('listing',''),row.get('listed_phone',''),row.get('other_phones','')])
     for i,row in enumerate(sheet,1):
         for cell in row:
             cell.data_type='s'
@@ -45,7 +45,7 @@ def export(rows):
                 cell.fill=PatternFill('solid',fgColor='102039')
     sheet.freeze_panes='B2'
     sheet.auto_filter.ref=sheet.dimensions
-    for k,w in zip('ABCDEFGHIJKLM',[42,19,18,20,30,18,23,60,32,25,55,48,68]):
+    for k,w in zip('ABCDEFGHIJKLMNOP',[42,19,18,20,30,18,23,60,32,25,55,48,68,45,24,70]):
         sheet.column_dimensions[k].width=w
     b=io.BytesIO()
     book.save(b)
