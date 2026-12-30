@@ -1,0 +1,29 @@
+name: Windows browser edition
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-portable]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python setup_maps.py
+      - run: python release/portable.py
+      - name: Extract ZIP and run batch file in Chromium
+        run: |
+          python -m zipfile -e Paramam-Finder-Windows-Portable.zip "test folder"
+          python -c "import maps_source as m, subprocess; subprocess.run([str(m.NODE), 'release/check-portable.cjs'],check=True)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Portable
+          path: Paramam-Finder-Windows-Portable.zip
+          compression-level: 0

@@ -1,0 +1,18 @@
+Paramam Finder | Windows 10 and 11 x64
+
+1. Right-click the ZIP and choose Extract All. Use a short folder path.
+2. Double-click Start-Finder.bat. Keep the black window open.
+3. If no tab opens, copy the printed http://127.0.0.1 address into Chrome or Edge.
+4. Press Enter in the black window to reopen the tab. Type Q and press Enter
+   to stop Finder. Pause a running queue before quitting.
+
+Close the desktop version first. This version shares its saved Windows queue.
+No Python install, administrator access or WebView2 setup is needed.
+If a file is missing, extract the whole ZIP again. Keep Windows protections on.
+Place optional india.sqlite next to Start-Finder.bat before starting.
+Export Excel saves through your browser. Keep the computer awake during work.
+
+Maps sends business names and locations to Google. The first browser lookup
+can take several minutes to download Chromium. Check each number before use.
+Follow provider terms. Google prohibits mass downloads and bulk feeds.
+https://github.com/maximally0/paramam-finder/blob/main/docs/guide.md

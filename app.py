@@ -193,6 +193,31 @@ def desktop(server,check):
             WINDOW.destroy()
     webview.start(verify if check else None,gui='edgechromium' if sys.platform=='win32' else None)
 
+def browser(server,check):
+    address='http://'+server.host+'/'
+    # Verify the actual UI before handing this address to the OS.
+    connection=http.client.HTTPConnection(server.host,timeout=10)
+    try:
+        connection.request('GET','/')
+        response=connection.getresponse()
+        if response.status!=200 or TOKEN.encode() not in response.read():
+            raise RuntimeError('Finder could not load its local page')
+    finally:
+        connection.close()
+    print('Finder is ready. Keep this window open.')
+    print('Open in Chrome or Edge if needed:',address,flush=True)
+    if check:
+        if not server.checked.wait(60):
+            raise RuntimeError('Browser did not render the sample row')
+        return
+    while True:
+        try:
+            webbrowser.open(address)
+        except OSError:
+            print('Could not open a tab automatically. Copy the address above.')
+        if input('Press Enter to reopen Finder, or type Q then Enter to quit. ').strip().lower()=='q':
+            return
+
 def main():
     check='--test' in sys.argv
     tmp=tempfile.TemporaryDirectory() if check else None
@@ -210,6 +235,8 @@ def main():
                 import fcntl
                 fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
+            if '--browser' in sys.argv:
+                sys.exit('Close the other Finder window before starting this copy.')
             import webview
             webview.create_window('Finder by Paramam · 0.4.0',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
             webview.start()
@@ -219,7 +246,8 @@ def main():
         if check:
             server.checked=threading.Event()
             test_server(server)
-        desktop(server,check)
+        if '--browser' in sys.argv:browser(server,check)
+        else:desktop(server,check)
     finally:
         server.shutdown()
         server.server_close()

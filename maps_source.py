@@ -54,7 +54,7 @@ def search(row,cancel,runner=BIN,detailed=False):
                     raise TimeoutError()
         raw=(p/'log').read_text(errors='replace')
         out=p/'matches.jsonl'
-        hits=[json.loads(x) for x in out.read_text().splitlines() if x.strip()] if out.exists() else []
+        hits=[json.loads(x) for x in out.read_text(encoding='utf-8').splitlines() if x.strip()] if out.exists() else []
         return [h for line in hits for h in (line if isinstance(line,list) else [line]) if isinstance(h,dict)],raw,proc.returncode
 
 def choose(row,hits):
