@@ -72,6 +72,7 @@ def lookup(row):
                 mobile=str(m.number.national_number)
                 break
         email=re.search(r'[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}',t)
+        if email and email[0].lower().endswith(('@thecompanycheck.com','@justdial.com','@dial4trade.com','@indiacustomercare.com')):email=None
         addr=re.search(r'[^|\n]{0,100}\b[1-9]\d{2} ?\d{3}\b',t)
         if addr and not re.search(r'road|street|plot|floor|sector|nagar|colony|building|industrial|phase|bhawan|near|block|lane|district|location|office|address|panchkula|chandigarh|patna|lucknow',addr[0],re.I):addr=None
         rank=1+bool(mobile)*10+local*5+bool(addr)*2+bool(email)

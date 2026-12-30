@@ -1,5 +1,6 @@
 name: Windows portable
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
