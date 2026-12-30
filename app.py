@@ -1,96 +1,207 @@
-from finder import *
-import sys,json,os,secrets,webbrowser,threading
-from pathlib import Path
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-token=secrets.token_hex(20)
-home=Path(os.getenv('LOCALAPPDATA',Path.home()))/'ParamamFinder'
-state=home/'session.json'
-html=Path(__file__).with_name('index.html').read_text('utf8').replace('TOKEN_HERE',token).encode()
-lock=threading.Lock()
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args):
-        # Windowed Windows builds have no console or stderr stream.
-        if sys.stderr is not None:
-            super().log_message(fmt, *args)
+import multiprocessing as mp
+if __name__=='__main__':
+    mp.freeze_support()
 
+import http.client
+import json
+import mimetypes
+import os
+from pathlib import Path
+import secrets
+import socket
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import finder
+from jobs import Queue
+import sheets
+import importer
+
+UI=Path(__file__).with_name('ui')
+BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'Preview'
+TOKEN=secrets.token_hex(32)
+WINDOW=None
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
     def reply(self,b,kind='application/json',code=200):
+        if kind=='application/json':b=json.dumps(b,ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header('Content-Type',kind)
         self.send_header('Cache-Control','no-store')
-        self.send_header('X-Frame-Options','DENY')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'")
         self.send_header('Content-Length',str(len(b)))
         self.end_headers()
         self.wfile.write(b)
-    def do_GET(self):
-        if self.headers.get('Host')!=host or self.path!='/':return self.send_error(404)
-        self.reply(html,'text/html; charset=utf-8')
-    def do_POST(self):
-        if self.headers.get('Host')!=host or self.headers.get('X-Key')!=token:return self.send_error(403)
-        try:
-            length=int(self.headers['Content-Length'])
-            if not 0<=length<=25000000:raise ValueError
-            data=self.rfile.read(length)
-            if self.path=='/quit':
-                self.reply(b'true')
-                server.shutdown()
-                return
-            if self.path=='/load':return self.reply(state.read_bytes() if state.exists() else b'[]')
-            if self.path=='/save':
-                with lock:
-                    home.mkdir(exist_ok=True)
-                    tmp=state.with_suffix('.tmp')
-                    tmp.write_bytes(data)
-                    tmp.replace(state)
-                return self.reply(b'true')
-            if self.path=='/lookup':out=lookup(json.loads(data))
-            elif self.path in ['/xlsx','/csv']:out=read(data,self.path=='/xlsx')
-            elif self.path=='/export':
-                book=openpyxl.Workbook()
-                sheet=book.active
-                sheet.append(['Company','City','State','GSTIN','Status','Possible mobile','Address excerpt','Email','Source','Page title'])
-                for row in json.loads(data):
-                    sheet.append(row)
-                    for cell in sheet[sheet.max_row]:cell.data_type='s'
-                sheet.freeze_panes='B2'
-                sheet.auto_filter.ref=sheet.dimensions
-                for k,w in zip('ABCDEFGHIJ',[42,20,20,20,20,21,60,30,56,40]):sheet.column_dimensions[k].width=w
-                b=io.BytesIO()
-                book.save(b)
-                return self.reply(b.getvalue(),'application/octet-stream')
-            else:raise ValueError
-            self.reply(json.dumps(out).encode())
-        except Exception:self.reply(b'null',code=400)
 
-if __name__=='__main__':
-    if '--test' in sys.argv:
-        assert read(b'Company,City\nAcme,Delhi')[0][0][0]=='Acme'
-        assert pn.is_valid_number(pn.example_number_for_type('IN',pn.PhoneNumberType.MOBILE))
-        from ddgs.ddgs import DDGS
-        assert DDGS()
-        import http.client, tempfile
-        with tempfile.TemporaryDirectory() as folder:
-            home=Path(folder)
-            state=home/'session.json'
-            with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
-                host='127.0.0.1:'+str(server.server_port)
-                threading.Thread(target=server.serve_forever,daemon=True).start()
-                def check(path, body=None):
-                    conn=http.client.HTTPConnection(host,timeout=5)
-                    try:
-                        conn.request('GET' if body is None else 'POST',path,body,{'X-Key':token})
-                        response=conn.getresponse()
-                        assert response.status==200
-                        return response.read()
-                    finally:
-                        conn.close()
-                assert token.encode() in check('/')
-                assert check('/load',b'')==b'[]'
-                assert check('/save',b'[]')==b'true'
-                assert b'Acme' in check('/csv',b'Company,City\nAcme,Delhi')
-                assert check('/quit',b'')==b'true'
-        Path('passed.txt').write_text('ok')
-    else:
-        server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
-        host='127.0.0.1:'+str(server.server_port)
-        webbrowser.open('http://'+host+'/')
-        server.serve_forever()
+    def do_GET(self):
+        if self.headers.get('Host')!=self.server.host:return self.send_error(403)
+        if self.path=='/':
+            html=(UI/'index.html').read_bytes().replace(b'TOKEN_HERE',TOKEN.encode())
+            if (UI/'assets/icons.svg').exists():
+                html=html.replace(b'<!--local-icons-->',(UI/'assets/icons.svg').read_bytes())
+            else:html=html.replace(b'<body>',b'<body class="plain">')
+            return self.reply(html,'text/html; charset=utf-8')
+        file=(UI/self.path.lstrip('/')).resolve()
+        if file.is_relative_to(UI.resolve()) and file.is_file():
+            kind={'.js':'application/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.svg':'image/svg+xml'}.get(file.suffix,mimetypes.guess_type(file.name)[0])
+            return self.reply(file.read_bytes(),kind or 'application/octet-stream')
+        self.send_error(404)
+
+    def do_POST(self):
+        if self.headers.get('Host')!=self.server.host or self.headers.get('X-Key')!=TOKEN:
+            return self.send_error(403)
+        q=self.server.queue
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<=n<=25_000_000: raise ValueError('Use a file smaller than 25 MB.')
+            raw=self.rfile.read(n)
+            if self.path in ('/csv','/xlsx'):
+                try:tables=importer.matrices(raw,self.path=='/xlsx')
+                except Exception as e:
+                    raise ValueError('Could not read this file. Try a UTF-8 CSV or an unprotected Excel workbook.') from e
+                configs=[]
+                corpus=[]
+                for title,table in tables.items():
+                    if not any(table):continue
+                    cfg=importer.infer(table)
+                    if cfg['start']>cfg['end'] or not cfg['columns']:continue
+                    corpus.append(table)
+                    configs.append(dict(title=title,**cfg))
+                if not configs:raise ValueError('No rows found. Check the sheet or save it as CSV.')
+                batch=secrets.token_hex(8)
+                self.server.upload=(batch,corpus)
+                return self.reply(dict(batch=batch,configs=configs))
+            d=json.loads(raw or '{}')
+            if self.path in ('/mapping','/import'):
+                batch,tables=self.server.upload
+                if batch!=d['batch']:raise ValueError('Select the file again.')
+                sheet=tables[d['index']]
+                config=d['config']
+                info=importer.build(sheet,config)
+                if self.path=='/mapping':
+                    info['count']=len(info['rows'])
+                    info['rows']=info['rows'][:4]
+                    return self.reply(info)
+                if not info['rows']:raise ValueError('Choose a business name column first.')
+                ids=q.add(info['rows'],bool(d['online']))
+                self.server.upload=(None,[])
+                if ids and not q.busy:q.run()
+                return self.reply(ids)
+            if self.path=='/manual':
+                q.manual(d['id'],d['phone'],d['link'],d['resume'])
+                return self.reply(True)
+            if self.path=='/state':
+                snapshot=q.snapshot(d.get('version',-1))
+                if hasattr(self.server,'checked'):snapshot['testing']=True
+                return self.reply(snapshot)
+            if self.path=='/rendered' and hasattr(self.server,'checked'):
+                self.server.checked.set()
+                return self.reply(True)
+            if self.path=='/add':
+                ids=q.add(d['rows'],bool(d['online']))
+                if ids and not q.busy:q.run()
+                return self.reply(ids)
+            if self.path=='/action':
+                q.action(d['op'],d.get('ids',[]),d.get('web',False),d.get('website'))
+            elif self.path=='/open':
+                link=d['link']
+                if not link.startswith('https://'):raise ValueError('Only HTTPS links can open.')
+                finder.checked(link)
+                webbrowser.open(link)
+            elif self.path=='/export':
+                data=sheets.export(q.snapshot()['rows'])
+                if WINDOW is None:return self.reply(data,'application/octet-stream')
+                import webview
+                paths=WINDOW.create_file_dialog(webview.FileDialog.SAVE,save_filename='Paramam Contacts.xlsx',file_types=('Excel workbook (*.xlsx)',))
+                if not paths:return self.reply(False)
+                p=Path(paths if isinstance(paths,str) else paths[0])
+                if p.suffix.lower()!='.xlsx':p=Path(str(p)+'.xlsx')
+                p.write_bytes(data)
+            else:raise ValueError('Unknown action.')
+            self.reply(True)
+        except ValueError as exc:self.reply({'error':str(exc)},code=400)
+        except Exception as exc:self.reply({'error':'Could not complete this action ('+type(exc).__name__+'). Check the file and retry.'},code=500)
+
+def serve(folder):
+    folder.mkdir(exist_ok=True,parents=True)
+    server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    server.host='127.0.0.1:'+str(server.server_port)
+    server.queue=Queue(folder/'lookup.sqlite')
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    return server
+
+def test_server(server):
+    def request(path,data=None):
+        c=http.client.HTTPConnection(server.host,timeout=8)
+        try:
+            c.request('GET' if data is None else 'POST',path,data,{'X-Key':TOKEN})
+            r=c.getresponse()
+            assert r.status==200,(path,r.status)
+            return r.read()
+        finally:c.close()
+    assert TOKEN.encode() in request('/')
+    assert b'function' in request('/app.js')
+    upload=json.loads(request('/csv',b'Company,City\nSample Studio,Delhi'))
+    rows=json.loads(request('/mapping',json.dumps(dict(batch=upload['batch'],index=0,config=upload['configs'][0]))))['rows']
+    assert json.loads(request('/add',json.dumps(dict(rows=rows,online=False))))
+    server.queue.thread.join(6)
+    assert not json.loads(request('/state',b'{}'))['busy']
+    assert request('/export',b'{}').startswith(b'PK')
+    assert finder.mobile('+91 98765 43210')
+    for engine in finder.ENGINES.values():engine(timeout=3)
+    from jobs import isolated
+    test=isolated(dict(rows[0],online=False),lambda _:None,threading.Event(),timeout=15)
+    assert test['status'] in ('No match','Partial','Review'),test
+
+def desktop(server,check):
+    global WINDOW
+    import webview
+    WINDOW=webview.create_window('Finder by Paramam','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
+    def verify():
+        try:
+            if server.checked.wait(22):
+                Path('passed.txt').write_text('Rendered UI, loaded data and checked export.')
+        finally:WINDOW.destroy()
+    webview.start(verify if check else None,gui='edgechromium' if sys.platform=='win32' else None)
+
+def main():
+    check='--test' in sys.argv
+    tmp=tempfile.TemporaryDirectory() if check else None
+    folder=Path(tmp.name) if check else BASE
+    folder.mkdir(parents=True,exist_ok=True)
+    # Keep two processes from claiming the same queue after reopening.
+    guard=open(folder/'instance.lock','a+b')
+    if not check:
+        try:
+            if os.name=='nt':
+                import msvcrt
+                guard.seek(0)
+                msvcrt.locking(guard.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError:
+            import webview
+            webview.create_window('Finder by Paramam',html='<p style="font:18px system-ui;padding:24px">Finder is already running. Switch to its open window to continue.</p>',width=450,height=180)
+            webview.start()
+            return
+    server=serve(folder)
+    try:
+        if check:
+            server.checked=threading.Event()
+            test_server(server)
+        desktop(server,check)
+    finally:
+        server.shutdown()
+        server.server_close()
+        server.queue.close()
+        guard.close()
+        if tmp:tmp.cleanup()
+
+if __name__=='__main__':main()

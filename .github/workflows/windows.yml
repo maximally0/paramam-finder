@@ -1,27 +1,25 @@
-name: Windows portable
+name: Desktop preview checks
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [desktop-preview]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  package:
+  check:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m PyInstaller --noconfirm --onedir --windowed --collect-all ddgs --collect-all primp --add-data "index.html;." --name Finder app.py
-      - name: Check executable and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: python -m unittest discover -s tests -v
+      - run: python build_desktop.py --without-data
+      - name: Launch native WebView2 window, check rendered row and worker
         run: |
-          Start-Process dist/Finder/Finder.exe -ArgumentList '--test' -Wait
-          if (!(Test-Path passed.txt)) { throw 'Startup test failed' }
-          Copy-Item README.md dist/Finder/Readme.txt
-          Compress-Archive dist/Finder Paramam-Finder-Windows-x64.zip
-          gh release create $env:GITHUB_REF_NAME Paramam-Finder-Windows-x64.zip --title "Finder by Paramam · Windows x64" --notes "Extract the entire ZIP and open Finder.exe. Unsigned portable build. Internet required for lookups. Review all results."
+          $p = Start-Process -FilePath "dist/Paramam Finder/Paramam Finder.exe" -ArgumentList '--test' -PassThru
+          if (!$p.WaitForExit(75000)) { throw 'Window did not exit after testing' }
+          if (!(Test-Path passed.txt)) { throw 'The packaged app did not render and confirm the sample row' }
+          Get-Content passed.txt

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="local" content="TOKEN_HERE"><title>Finder by Paramam</title>
+<link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
+</head>
+<body><!--local-icons-->
+<header>
+<div class="brand"><img src="assets/paramam.png" alt="">paramam <em>Finder</em></div>
+<div id="signal"><i></i><span id="health">Connecting</span></div>
+<div class="stat"><b id="total">0</b> Businesses</div>
+<div class="stat"><b id="mobiles">0</b> Mobile candidates</div>
+<div class="stat"><b id="accepted">0</b> Accepted</div>
+<button id="export" class="push" disabled><u>download</u> Export Excel</button>
+<button class="icon" id="theme" aria-label="Switch theme" title="Switch theme"><u>moon</u></button>
+<button class="icon" id="help" aria-label="Help and privacy" title="Help and privacy"><u>circle-help</u></button>
+</header>
+<div class="workspace">
+<aside>
+<div class="tab"><span><u>panels-top-left</u> Workspace</span></div>
+<div class="sidebody">
+<div class="group">
+<h3>Directory</h3><div id="views"></div></div>
+<div class="group"><h3>Data sources</h3>
+<label class="setting"><u>database</u><span>India directory<small id="directory">Checking…</small></span></label>
+<label class="setting"><u>globe</u><span>Web fallback<small id="webmode">Off for new rows</small></span><input type="checkbox" id="online" role="switch"></label>
+<p id="privacy">Lookups stay on this device.</p>
+</div>
+<div class="group bottom"><button id="retry"><u>refresh-cw</u> Retry unavailable</button><button id="sweep"><u>globe</u> Search gaps online</button><button id="clear"><u>trash-2</u> Clear workspace</button></div>
+<div class="identity"><span>P</span><div>Finder by Paramam<small>Desktop preview · 0.2</small></div></div>
+</div>
+</aside>
+<main>
+<div class="tab"><span><u>search</u> Business finder</span><button class="icon push" title="New search" aria-label="New search" id="new"><u>plus</u></button></div>
+<div class="scroll">
+<section class="composer">
+<div class="line"><h1>Find a business</h1><button class="push" id="import"><u>file-up</u> Import list</button></div>
+<form id="search">
+<div class="box"><u>building-2</u><input id="name" placeholder="Business name or pasted row" required aria-label="Business name"><button class="dark" id="submit">Find contact <u>arrow-right</u></button></div>
+<div class="fields"><label><u>map-pin</u><input id="city" placeholder="City" aria-label="City"></label><label><u>map</u><input id="state" placeholder="State" aria-label="State"></label>
+<button type="button" id="more" aria-expanded="false"><u>plus</u> More</button></div>
+<div class="fields" id="extra" hidden><label><u>globe</u><input id="website" placeholder="Website" aria-label="Website"></label><label><u>hash</u><input id="gst" placeholder="GSTIN (local only)" aria-label="GSTIN"></label></div>
+</form>
+</section>
+<section class="listing">
+<div class="line"><h2 id="viewtitle">All businesses</h2><span class="badge" id="filtered">0</span><label class="filter push"><u>search</u><input id="filter" placeholder="Filter list" aria-label="Filter list"></label></div>
+<div class="line" id="queue" hidden><div><div id="progress"></div><progress value="0" max="1"></progress></div><button id="pause">Pause</button></div>
+<p id="notice" hidden></p>
+<div id="records"></div>
+<div class="line" id="paging" hidden><button id="prev"><u>chevron-left</u> Previous</button><span id="page"></span><button class="push" id="next">Next <u>chevron-right</u></button></div>
+</section>
+</div>
+</main>
+<article>
+<div class="tab"><span><u>contact</u> Contact details</span></div>
+<div class="scroll" id="detail"></div>
+</article>
+</div>
+<dialog id="modal"><div class="line"><h2 id="title"></h2><button class="icon push" id="close" aria-label="Close"><u>x</u></button></div><div id="inside"></div></dialog>
+<div id="toast" role="status" hidden></div><div id="offline" hidden>Connection interrupted. Reconnecting to Finder…</div>
+</body></html>
