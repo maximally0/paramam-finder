@@ -70,6 +70,7 @@ class Queue:
         self.message=''
         self.revision=0
         self.cooldown=0
+        self.issue=0
 
     def add(self,rows,online):
         with self.lock,self.db:
@@ -92,6 +93,7 @@ class Queue:
             if self.busy:return
             self.busy=True
             self.message=''
+            self.issue=0
             self.cancel.clear()
             self.thread=threading.Thread(target=self.loop,daemon=True)
             self.thread.start()
@@ -105,6 +107,18 @@ class Queue:
                     if not entry:break
                     row=json.loads(entry['input'])
                     self.active=i=entry['id']
+                    # Only explicit approvals already in this workspace are eligible.
+                    reuse=None
+                    if row.get('gst') and sheets.GST.fullmatch(row['gst']) and not row.get('provided'):
+                        previous=self.db.execute(
+                            "SELECT input,result FROM jobs WHERE status='Accepted' AND json_extract(input,'$.gst')=?",
+                            (row['gst'],)).fetchall()
+                        numbers={json.loads(rec['result']).get('mobile') for rec in previous
+                                 if finder.key(json.loads(rec['input'])['name'])==finder.key(row['name'])}
+                        if len(numbers)==1 and None not in numbers:
+                            reuse=dict(status='Review',mobile=numbers.pop(),source='Accepted contact',
+                                       note='Same GSTIN and company name. Confirm this branch.',
+                                       steps=['Reused an accepted number in this workspace'])
                     self.db.execute("UPDATE jobs SET status='Searching',result='{}' WHERE id=?",(i,))
                     self.revision+=1
                 steps=[]
@@ -114,7 +128,7 @@ class Queue:
                         self.db.execute('UPDATE jobs SET result=? WHERE id=?',(json.dumps(dict(steps=steps)),i))
                         self.revision+=1
                 try:
-                    result=self.work(row,progress,self.cancel)
+                    result=reuse or self.work(row,progress,self.cancel)
                 except Exception as exc:
                     result=dict(status='Retry',note='Could not run lookup ('+type(exc).__name__+').')
                 result.setdefault('steps',steps)
@@ -125,13 +139,15 @@ class Queue:
                     self.active=0
                     failures=failures+1 if result['status']=='Retry' else 0
                     if result['status']=='Retry' and any('HTTP 202' in s or 'HTTP 429' in s or 'HTTP 403' in s for s in result.get('steps',[])):
+                        self.issue=i
                         self.message='A provider blocked or limited a lookup. Use Browser on this row to check it yourself, or resume later.'
                         break
                     if failures>=3:
+                        self.issue=i
                         self.message='Three consecutive source failures. Paused to avoid repeated requests. Check connections, then retry.'
                         break
                     more=self.db.execute("SELECT 1 FROM jobs WHERE status='Queued' LIMIT 1").fetchone()
-                if more and row['online'] and result.get('source')!='Overture Maps':
+                if more and row['online'] and result.get('source') not in ('Overture Maps','Accepted contact','Imported spreadsheet'):
                     self.cooldown=time.monotonic()+self.delay
                     self.cancel.wait(self.delay)
                     self.cooldown=0
@@ -155,6 +171,8 @@ class Queue:
             if self.busy:raise ValueError('Pause the queue first.')
             if op=='clear':
                 self.db.execute('DELETE FROM jobs')
+                self.issue=0
+                self.message=''
             elif op=='retry':
                 self.db.execute("UPDATE jobs SET status='Queued', result='{}' WHERE status='Retry'")
             elif op in ('recheck','approve','reject','web'):
@@ -197,7 +215,7 @@ class Queue:
 
     def snapshot(self,version=-1):
         with self.lock:
-            out=dict(version=self.revision,busy=self.busy,active=self.active,message=self.message,
+            out=dict(version=self.revision,busy=self.busy,active=self.active,issue=self.issue,message=self.message,
                      waiting=max(0,round(self.cooldown-time.monotonic())),directory=finder.DIRECTORY.exists())
             if version!=self.revision:
                 out['rows']=[{**json.loads(r['input']),**json.loads(r['result']),'id':r['id'],'status':r['status']}

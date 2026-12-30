@@ -8,7 +8,7 @@ import mimetypes
 import os
 from pathlib import Path
 import secrets
-import socket
+import socketserver
 import sys
 import tempfile
 import threading
@@ -25,6 +25,12 @@ UI=Path(__file__).with_name('ui')
 BASE=Path(os.environ.get('LOCALAPPDATA',Path.home()/'Library'/'Application Support'))/'ParamamFinder'/'Preview'
 TOKEN=secrets.token_hex(32)
 WINDOW=None
+
+class LocalServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # The superclass performs a blocking reverse-DNS lookup at launch.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name,self.server_port=self.server_address[:2]
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -93,6 +99,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.upload=(None,[])
                 if ids and not q.busy:q.run()
                 return self.reply(ids)
+            if self.path=='/paste':
+                fields=importer.paste(d['text'])
+                return self.reply(fields)
             if self.path=='/manual':
                 q.manual(d['id'],d['phone'],d['link'],d['resume'])
                 return self.reply(True)
@@ -130,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(folder):
     folder.mkdir(exist_ok=True,parents=True)
-    server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    server=LocalServer(('127.0.0.1',0),Handler)
     server.host='127.0.0.1:'+str(server.server_port)
     server.queue=Queue(folder/'lookup.sqlite')
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -154,6 +163,9 @@ def test_server(server):
     assert not json.loads(request('/state',b'{}'))['busy']
     assert request('/export',b'{}').startswith(b'PK')
     assert finder.mobile('+91 98765 43210')
+    if finder.DIRECTORY.exists():
+        probe=finder.lookup(dict(name='Jaipur Rugs',city='Surat',state='Gujarat'))
+        assert probe['status']=='Review' and probe['source']=='Overture Maps'
     for engine in finder.ENGINES.values():engine(timeout=3)
     from jobs import isolated
     test=isolated(dict(rows[0],online=False),lambda _:None,threading.Event(),timeout=15)
@@ -165,9 +177,12 @@ def desktop(server,check):
     WINDOW=webview.create_window('Finder by Paramam','http://'+server.host+'/',width=1360,height=860,min_size=(890,640),background_color='#ffffff')
     def verify():
         try:
+            WINDOW.events.loaded.wait(10)
             if server.checked.wait(22):
                 Path('passed.txt').write_text('Rendered UI, loaded data and checked export.')
-        finally:WINDOW.destroy()
+        finally:
+            time.sleep(.4)
+            WINDOW.destroy()
     webview.start(verify if check else None,gui='edgechromium' if sys.platform=='win32' else None)
 
 def main():

@@ -93,7 +93,8 @@ def matrices(data,xlsx):
     else:
         try:text=data.decode('utf-8-sig')
         except UnicodeDecodeError:text=data.decode('cp1252',errors='replace')
-    delim=max(',\t;|',key=lambda d:sum(d in l for l in text.splitlines()[:120]))
+    lines=text.splitlines()[:120]
+    delim=max('\t;|,',key=lambda d:(sum(d in l for l in lines),sum(l.count(d) for l in lines)))
     return {'CSV':materialize(csv.reader(io.StringIO(text),delimiter=delim))}
 
 def at(r,i):return r[i] if isinstance(i,int) and 0<=i<len(r) else ''
@@ -179,3 +180,18 @@ def build(data,config):
             item['provided']=finder.mobile(raw['mobile'])
         rows.append(item)
     return dict(rows=rows,skipped=skipped,derived=derived,repaired=repaired)
+
+def paste(text):
+    row=matrices(text.encode(),False)['CSV'][0]
+    parts=[v for v in row if v]
+    if len(parts)==1:return {'name':parts[0]}
+    found={'gst':next((gstin(x) for x in parts if gstin(x)),''),'website':next((x for x in parts if URL.match(x)),'')}
+    candidates=[(x,likely(x)) for x in parts if likely(x) in ('firm','city','state','text')]
+    found['name']=next((x for x,k in candidates if k=='firm'),next((x for x,k in candidates if k=='text'),parts[0]))
+    remaining=[x for x,k in candidates if x!=found['name']]
+    found['state']=next((x for x in remaining if finder.key(x) in STATES),'')
+    if found['state']:remaining.remove(found['state'])
+    found['city']=next((x for x in remaining if finder.region(x) in cities()),remaining[0] if remaining else '')
+    if not found['state']:
+        found['state']=STATE_BY_CODE.get(found['gst'][:2],'') or (remaining[1] if len(remaining)>1 else '')
+    return found

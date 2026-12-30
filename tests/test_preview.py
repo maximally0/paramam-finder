@@ -54,6 +54,10 @@ class Sheets(unittest.TestCase):
         self.assertEqual(book.active['A2'].data_type,'s')
         self.assertEqual(importer.matrices(data,True)['Contacts'][2][3],R['gst'])
 
+    def test_pasted_row(self):
+        self.assertEqual(importer.paste('1\t06ABCDF1234H1Z0\tSample Textiles\tHaryana\tPanchkula\t₹1,000'),R)
+        self.assertEqual(importer.paste('Panchkula,Sample Textiles,06ABCDF1234H1Z0,Haryana'),R)
+
     def test_private_id(self):
         with self.assertRaises(ValueError):sheets.clean(dict(name=R['gst']))
         self.assertEqual(sheets.clean(dict(name=R['gst']+' Sample Textiles'))['name'],R['name'])
@@ -157,6 +161,19 @@ class QueueTests(unittest.TestCase):
         self.q.thread.join(3)
         self.q.action('approve',ids[:1])
         self.assertEqual(self.q.snapshot()['rows'][0]['status'],'Accepted')
+
+    def test_local_gst_reuse(self):
+        first=self.q.add([dict(R,provided=N)],False)
+        self.q.run()
+        self.q.thread.join(3)
+        self.q.action('approve',first)
+        self.q.add([dict(R,city='')],True)
+        self.q.work=lambda *args:dict(status='Retry')
+        self.q.run()
+        self.q.thread.join(3)
+        last=self.q.snapshot()['rows'][-1]
+        self.assertEqual(last['source'],'Accepted contact')
+        self.assertEqual(last['mobile'],N)
 
     def test_circuit_break(self):
         self.q.work=lambda *args:dict(status='Retry')

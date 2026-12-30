@@ -62,6 +62,10 @@ function progress(){
  $('progress').textContent=(rows.length-count)+' of '+rows.length+' processed'+(latest.waiting?' · Next in '+latest.waiting+'s':!latest.busy&&count?' · Paused':'')
  let bar=document.querySelector('progress');bar.max=rows.length||1;bar.value=rows.length-count
  $('notice').textContent=latest.message;$('notice').hidden=!latest.message
+ const blocked=rows.find(x=>x.id===latest.issue && x.status==='Retry')
+ if(blocked){
+  const b=document.createElement('button');b.textContent='Open browser check';b.style.margin='7px 0 0';b.onclick=()=>handoff(blocked);$('notice').append(document.createElement('br'),b)
+ }
 }
 function render(){
  if(!selected&&rows.length)selected=latest.active||rows[0].id
@@ -129,7 +133,7 @@ function confirmAction(title,message,ok,fn){
  $('ok').onclick=()=>{$('modal').close();return fn()}
 }
 $('close').onclick=()=>$('modal').close()
-const privacy='Web fallback sends names and locations to Yahoo and DuckDuckGo and visits public websites. GSTIN fields stay local.'
+const privacy='Web fallback visits supplied or inferred sites and may send names and locations to Yahoo and DuckDuckGo. GSTIN fields stay local.'
 $('online').onchange=()=>{
  $('privacy').textContent=$('online').checked?privacy:'Lookups stay on this device.'
  $('webmode').textContent=($('online').checked?'On':'Off')+' for new rows'
@@ -160,19 +164,19 @@ $('detail').addEventListener('click',e=>{if(e.target.closest('#how'))help()})
 $('more').onclick=()=>{$('extra').hidden=!$('extra').hidden;$('more').setAttribute('aria-expanded',String(!$('extra').hidden));$('more').textContent=$('extra').hidden?'More':'Less'}
 $('new').onclick=()=>{$('search').reset();$('name').focus()}
 const keys=['name','city','state','gst','website']
-$('name').onpaste=e=>{
- let raw=e.clipboardData.getData('text/plain').trim()
- let parts=raw.split(/[\t,\n]/).map(x=>x.trim()).filter(Boolean)
- const gst=parts.find(x=>/^\d{2}[a-z]{5}\d{4}[a-z][a-z\d]Z[a-z\d]$/i.test(x))
- if(parts.length<2)return
+$('name').onpaste=async e=>{
+ const text=e.clipboardData.getData('text/plain').trim()
+ if(!/[\t,;\n|]/.test(text))return
  e.preventDefault()
- let fields=parts.filter(x=>x!==gst)
- const ranked=gst&&parts.indexOf(gst)===1
- if(ranked)fields.shift()
- $('name').value=fields[0]||'';$('city').value=fields[ranked?2:1]||'';$('state').value=fields[ranked?1:2]||''
- $('gst').value=gst||'';$('website').value=fields.find(x=>/^https?:\/\//.test(x))||''
- if($('extra').hidden&&(gst||$('website').value))$('more').click()
- toast('Check city and state before searching.')
+ if(text.split(/\r?\n/).length>1){
+  importDialog()
+  await load(new File([text],'Pasted rows.csv',{type:'text/csv'}))
+  return
+ }
+ const row=await call('paste',{text})
+ for(const k of keys)$(k).value=row[k]||''
+ if($('extra').hidden&&(row.gst||row.website))$('more').click()
+ toast('Check the detected fields before searching.')
 }
 async function add(list,web){
  if(!latest.directory&&!web)return confirmAction('Use public web search?',privacy,'Search online',()=>add(list,true))
