@@ -3,7 +3,7 @@
 <div align="center">
 
 [![Desktop checks](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/maximally0/paramam-finder/actions/workflows/windows.yml)
-![Preview](https://img.shields.io/badge/desktop_preview-0.4-2268ED)
+![Preview](https://img.shields.io/badge/desktop-0.4.0-2268ED)
 ![Python](https://img.shields.io/badge/Python-3.12-142746)
 ![Formats](https://img.shields.io/badge/import-CSV_%2B_XLSX-167556)
 
@@ -17,7 +17,9 @@ Finder is a desktop app for looking up Indian businesses. Paste one name or drop
 
 The original use case was simple. My father had a long list of businesses and a lot of manual searching ahead of him. The names were there. The phone numbers weren’t.
 
-> **Start with the [source installation guide](docs/install.md).** The current preview lives on `main`. The older Windows v0.1.x downloads predate this interface and queue. No paid API key is required. External search availability varies.
+> **[Download Windows x64](https://github.com/maximally0/paramam-finder/releases/download/v0.4.0/Paramam-Finder-0.4.0-Windows-x64.zip)** · **[Download Mac (Apple silicon)](https://github.com/maximally0/paramam-finder/releases/download/v0.4.0/Paramam-Finder-0.4.0-macOS-arm64.zip)** · [Release notes and checksums](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.0)
+>
+> Extract the entire ZIP. Open Paramam Finder and keep its companion files in place. The first browser lookup downloads Chromium. No Python or paid API key is required for these downloads. External search availability varies.
 
 ![Finder processing six fictional businesses with the phone inspector open](docs/workspace.png)
 
@@ -51,7 +53,7 @@ These are pacing estimates. Cached or supplied contacts may finish sooner. Long 
 
 ## Choose your source
 
-- **Google Maps** uses [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) and a Chromium place-card reader. Requires [one-time setup](docs/install.md#maps-runtime).
+- **Google Maps** uses [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) and a Chromium place-card reader. The packaged app handles [browser setup](docs/install.md#maps-runtime) on first use.
 - **Web fallback** is a separate mode for business websites and public search via DDGS. You can switch modes when rechecking a row.
 - **Local only** uses supplied mobiles, previously accepted contacts and an optional local directory. The large India directory is not included in this repository.
 

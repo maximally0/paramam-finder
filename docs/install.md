@@ -1,10 +1,16 @@
 [← Finder](../README.md) / Installation
 
-# Run Finder from source
+# Install Finder 0.4.0
+
+[Get the release ZIP for your platform](https://github.com/maximally0/paramam-finder/releases/tag/v0.4.0). Extract everything into a new folder before opening it. The packages include the Maps engine. Allow the first browser search several minutes for Chromium setup. The optional India data file is separate. Place a compatible india.sqlite beside the executable or Mac app and restart.
+
+## Build from source instead
 
 Use Git and [Python 3.12](https://www.python.org/downloads/). The commands use a project-specific environment. No activation, cloud server or database account is required. The old v0.1.x ZIP is a different build.
 
 ## macOS
+
+**ZIP install** — Apple silicon only. Extract and open Paramam Finder.app. The build is ad hoc signed but not Apple-notarized. The steps below are for developers.
 
 Tested on Apple silicon. Intel has an upstream executable but has not been tested here. The app uses macOS WebKit.
 
@@ -19,7 +25,9 @@ python3.12 -m venv .venv
 
 ## Windows
 
-Use 64-bit Python 3.12, Git and [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Run in PowerShell. The hosted Windows check covers the native window and synthetic data. The full Maps runtime has been tested on Mac only.
+**ZIP install** — Extract and double-click Paramam Finder.exe. Keep the _internal folder with it. The package is unsigned. Use the release checksums to verify the download. The following commands are optional for building from source.
+
+Use 64-bit Python 3.12, Git and [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Run in PowerShell. Windows CI checks the packaged application and a synthetic Chromium page. Live Maps results depend on network and provider access.
 
 ```powershell
 git clone https://github.com/maximally0/paramam-finder.git
