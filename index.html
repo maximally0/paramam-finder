@@ -1,0 +1,77 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Finder by Paramum</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#102039;font:15px 'Segoe UI',Arial,sans-serif}header{background:#0c1930;color:white}nav,main{width:min(1150px,94%);margin:auto}nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{height:74px;font-size:21px;font-weight:650}nav small{color:#acc2e5;font-weight:400;font-size:14px}svg{background:#075beb;border-radius:12px;padding:7px}main{padding:34px 0}.end{margin-left:auto}h1{font-size:34px;letter-spacing:-1.3px;margin:6px 0 20px}button,input,textarea,select{font:inherit;border:1px solid #dbe1ec;background:white;border-radius:10px;padding:12px;color:inherit}button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#075beb;color:#075beb}button:disabled{opacity:.5;cursor:default}nav button{background:#1d304e;border:none}.primary,.primary:hover{background:#075beb;color:white;border-color:#075beb}.panel{background:white;border:1px solid #e1e6ee;border-radius:18px;padding:22px;margin-bottom:20px;box-shadow:0 5px 18px #10203905}textarea{width:100%;resize:vertical;margin:16px 0 8px;line-height:1.6}p,small{color:#657080;line-height:1.6}p{margin:6px 0;font-size:14px}#drop{display:block;border:2px dashed #b3ccf9;background:#f4f8ff;border-radius:12px;text-align:center;padding:23px;margin:15px 0;color:#075beb;cursor:pointer}#drop input{max-width:100%}[hidden]{display:none!important}.active,span{background:#edf3fd;color:#075beb;border-color:transparent}span{padding:6px 9px;border-radius:7px;white-space:nowrap;font-size:12px;font-weight:600}progress{width:100%;height:9px;accent-color:#075beb;margin:16px 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:15px 10px;border-bottom:1px solid #edf0f4;vertical-align:top;line-height:1.5}th{font-size:12px;color:#657080;background:#f5f7fa}td:first-child{min-width:185px;max-width:255px}td:nth-child(3){min-width:220px;overflow-wrap:anywhere}a{color:#075beb}strong{font-size:19px}#msg{color:#975100}#blank{text-align:center;padding:38px}#filter{max-width:100%}
+</style>
+<header><nav><svg width=40 height=40 viewBox="0 0 24 24"><g fill="none" stroke="white" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22M7 10h6M10 7v6"/></g></svg>Finder <small>by Paramum</small><button class=end id=quit>Save & exit</button></nav></header>
+<main><h1>Find business contacts</h1>
+<div class=panel><div class=row><button id=single class=active>Single lookup</button><button id=bulk>Bulk list</button></div>
+<div id=one><textarea id=paste rows=2 placeholder="Company name, city, state, GSTIN"></textarea><p>Paste one company or a copied spreadsheet row. Put the name first, or paste a GSTIN followed by the name, city and state.</p></div>
+<div id=many hidden><label id=drop>Drop an Excel or CSV file here &nbsp; <input id=file type=file accept=".csv,.xlsx"></label><p id=preview>Include a Company Name column. City, State and GSTIN are optional. The largest recognized table is selected.</p></div>
+<div class=row><p>Search providers receive business names and locations. GSTIN fields stay on this PC.</p><button class="primary end" id=add>Find contact →</button></div><p id=msg></p></div>
+<div class=panel><div class=row><strong id=count>Results</strong><button class=end id=run>Resume</button><button id=download>↓ Excel</button><button id=clear>Clear</button></div>
+<progress value=0 max=1></progress><div class=row><input id=filter placeholder="Filter companies"><select id=mode><option>All results</option><option>Mobile found</option><option>Missing mobile</option><option>Search failed</option></select><button id=retry>Retry failed</button><small class=end id=status></small></div>
+<p>Check the source before calling. Numbers and address excerpts are unverified.</p>
+<div style="overflow:auto"><table><thead><tr><th>Company</th><th>Possible mobile</th><th>Address excerpt / email</th><th>Match</th><th>Source</th></tr></thead><tbody></tbody></table></div><p id=blank>Your contacts will appear here.</p><div class=row><button id=prev>Previous</button><small id=pg></small><button id=next>Next</button></div></div></main>
+<script>
+const $=id=>document.getElementById(id),api=async(path,data='')=>{
+let r=await fetch('/'+path,{method:'POST',headers:{'X-Key':'TOKEN_HERE'},body:data})
+if(!r.ok)throw Error('Could not process this request. Check the file format and restart Finder if needed.')
+return path==='export'?r.blob():r.json()}
+let rows=[],batch=[],running=false,busy=false,page=0
+const save=()=>api('save',JSON.stringify(rows))
+window.onunhandledrejection=e=>{$('msg').textContent=e.reason.message}
+function draw(){
+let done=rows.filter(x=>x[4]).length,m=rows.filter(x=>x[5]).length
+$('count').textContent=done+' of '+rows.length+' processed · '+m+' possible mobiles'
+let bar=document.querySelector('progress');bar.max=rows.length||1;bar.value=done
+$('run').textContent=running?'Pause':'Resume';$('run').disabled=done===rows.length||(!running&&busy)
+$('status').textContent=busy?(running?'Searching…':'Finishing current lookup…'):done===rows.length?'Ready':'Paused'
+for(let id of ['clear','retry','quit','add'])$(id).disabled=busy
+$('download').disabled=!rows.length
+let a=rows.filter(x=>x.slice(0,4).join(' ').toLowerCase().includes($('filter').value.toLowerCase())&&[true,!!x[5],!x[5],x[4]==='Search failed'][$('mode').selectedIndex])
+let tb=document.querySelector('tbody');tb.replaceChildren()
+page=Math.min(page,Math.max(0,Math.ceil(a.length/25)-1))
+$('blank').hidden=!!a.length;$('pg').textContent='Page '+(page+1);$('prev').disabled=!page;$('next').disabled=(page+1)*25>=a.length
+for(let x of a.slice(page*25,page*25+25)){
+let tr=tb.insertRow()
+function put(td,tag,t){let v=document.createElement(tag);v.textContent=t;td.append(v);return v}
+let td=tr.insertCell();put(td,'b',x[0]);put(td,'p',x.slice(1,4).filter(Boolean).join(' · '))
+tr.insertCell().textContent=x[5]||'—';td=tr.insertCell();td.textContent=x[6]||'—';put(td,'p',x[7]||'')
+put(tr.insertCell(),'span',x[4]||'Queued');td=tr.insertCell()
+if(/^https?:\/\//.test(x[8])){let l=put(td,'a','Open ↗');l.href=x[8];l.target='_blank';l.rel='noreferrer';l.title=x[9]}
+}}
+async function start(){
+if(busy){running=false;draw();return}
+running=busy=true;draw()
+try{await save();let fails=0
+while(running){
+let i=rows.findIndex(x=>!x[4]);if(i<0)break
+let q=rows[i].slice(0,4),r=await api('lookup',JSON.stringify(q))
+rows[i]=q.concat(r);await save();draw()
+fails=r[0]==='Search failed'?fails+1:0
+if(fails>=3){$('msg').textContent='Paused after three search failures. Check connectivity or retry later.';break}
+if(rows.some(x=>!x[4]))await new Promise(res=>setTimeout(res,3500))
+}}finally{running=busy=false;draw()}}
+for(let id of ['single','bulk'])$(id).onclick=()=>{let b=id==='bulk';$('one').hidden=b;$('many').hidden=!b;$('single').classList.toggle('active',!b);$('bulk').classList.toggle('active',b);$('add').textContent=b?'Start batch →':'Find contact →'}
+async function load(f){batch=[];$('preview').textContent='Reading…'
+let sheets=await api(f.name.toLowerCase().endsWith('.xlsx')?'xlsx':'csv',f)
+batch=sheets.sort((a,b)=>b.length-a.length)[0]||[]
+$('preview').textContent=batch.length?batch.length+' companies · '+batch.slice(0,2).map(x=>x[0]).join(' / '):'No Company Name header found.'}
+$('file').onchange=e=>load(e.target.files[0]);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])}
+$('add').onclick=()=>{
+let input=batch
+if(!$('one').hidden){
+let t=$('paste').value.trim(),g=t.match(/\b\d{2}[a-z]{5}\d{4}[a-z][a-z\d]Z[a-z\d]\b/i)?.[0]||''
+let [n,c='',s='']=t.replace(g,'').split(/[\t,\n]/).map(v=>v.trim()).filter(Boolean)
+input=n?[[n,c,s,g]]:[]}
+let old=new Set(rows.map(x=>JSON.stringify(x.slice(0,4))))
+let fresh=input.filter(x=>{let k=JSON.stringify(x);if(old.has(k))return false;old.add(k);return true})
+$('msg').textContent=!input.length?'Enter a company or select a list.':!fresh.length?'Already in this list.':''
+if(fresh.length){rows=fresh.concat(rows);page=0;$('filter').value='';$('mode').selectedIndex=0;start()}}
+$('run').onclick=start;$('retry').onclick=()=>{rows=rows.map(x=>x[4]==='Search failed'?x.slice(0,4):x);start()}
+$('clear').onclick=async()=>{if(confirm('Remove all saved rows from this computer?')){rows=[];await save();draw()}}
+$('quit').onclick=async()=>{await save();await api('quit');document.body.textContent='Saved. You can close this tab.'}
+$('download').onclick=async()=>{let l=document.createElement('a');l.href=URL.createObjectURL(await api('export',JSON.stringify(rows)));l.download='Finder.xlsx';l.click()}
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};$('filter').oninput=$('mode').onchange=()=>{page=0;draw()}
+api('load').then(a=>{rows=a;draw()})
+</script>
