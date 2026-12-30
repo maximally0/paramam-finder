@@ -1,3 +1,4 @@
+from contextlib import closing
 """Offline matching and bounded public website discovery for Indian companies."""
 import ipaddress
 import re
@@ -41,7 +42,7 @@ def mobile(t):
 
 def offline(row,db=DIRECTORY):
     if not db.is_file(): return None,'No offline directory installed'
-    with sqlite3.connect(db.as_uri()+'?mode=ro&immutable=1',uri=True) as con:
+    with closing(sqlite3.connect(db.as_uri()+'?mode=ro&immutable=1',uri=True)) as con:
         rows=con.execute('select city,region,address,tel,site,id from places where k=? limit 51',(key(row['name']),)).fetchall()
     if not rows:return None,'No exact name in directory'
     city,state=region(row['city']),region(row['state'])
@@ -157,7 +158,7 @@ def lookup(row,notify=lambda s:None,db=DIRECTORY):
     if best and best.get('mobile'):
         return result('Review','Directory match. Check the business and number before use.',best)
     if not row.get('online',False):
-        if best:return result('Partial',reason+'. No usable local mobile.',best)
+        if best:return result('Partial',reason.rstrip('.')+'. No usable local mobile.',best)
         return result('No match' if reason!='Directory unreadable' else 'Retry',reason)
     rules={}
     tried=set()

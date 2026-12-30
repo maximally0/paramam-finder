@@ -1,3 +1,4 @@
+from contextlib import closing
 """Local inference for uneven business lists. Changes are previewed before queueing."""
 import csv
 import re
@@ -52,7 +53,7 @@ def cities():
     d=CITIES.copy()
     if finder.DIRECTORY.is_file():
         try:
-            with sqlite3.connect(finder.DIRECTORY.as_uri()+'?mode=ro&immutable=1',uri=True) as db:
+            with closing(sqlite3.connect(finder.DIRECTORY.as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
                 d.update(x[0] for x in db.execute('select k from cities'))
         except sqlite3.Error:pass
     return d
