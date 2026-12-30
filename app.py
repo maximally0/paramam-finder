@@ -8,6 +8,11 @@ state=home/'session.json'
 html=Path(__file__).with_name('index.html').read_text('utf8').replace('TOKEN_HERE',token).encode()
 lock=threading.Lock()
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        # Windowed Windows builds have no console or stderr stream.
+        if sys.stderr is not None:
+            super().log_message(fmt, *args)
+
     def reply(self,b,kind='application/json',code=200):
         self.send_response(code)
         self.send_header('Content-Type',kind)
@@ -62,6 +67,27 @@ if __name__=='__main__':
         assert pn.is_valid_number(pn.example_number_for_type('IN',pn.PhoneNumberType.MOBILE))
         from ddgs.ddgs import DDGS
         assert DDGS()
+        import http.client, tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            home=Path(folder)
+            state=home/'session.json'
+            with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
+                host='127.0.0.1:'+str(server.server_port)
+                threading.Thread(target=server.serve_forever,daemon=True).start()
+                def check(path, body=None):
+                    conn=http.client.HTTPConnection(host,timeout=5)
+                    try:
+                        conn.request('GET' if body is None else 'POST',path,body,{'X-Key':token})
+                        response=conn.getresponse()
+                        assert response.status==200
+                        return response.read()
+                    finally:
+                        conn.close()
+                assert token.encode() in check('/')
+                assert check('/load',b'')==b'[]'
+                assert check('/save',b'[]')==b'true'
+                assert b'Acme' in check('/csv',b'Company,City\nAcme,Delhi')
+                assert check('/quit',b'')==b'true'
         Path('passed.txt').write_text('ok')
     else:
         server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
