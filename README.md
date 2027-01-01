@@ -25,6 +25,8 @@ The original use case was simple. My father had a long list of businesses and a 
 
 *The screenshots use synthetic records. A phone candidate is a suggestion to review, never a guarantee of ownership or reachability.*
 
+Need a research workflow built around your sales team? [Talk to Paramam Works ↗](https://paramam.works/contact/?service=finder&utm_source=github&utm_medium=referral&utm_campaign=finder)
+
 ## A typical run
 
 | Step | What you do | What Finder does |
